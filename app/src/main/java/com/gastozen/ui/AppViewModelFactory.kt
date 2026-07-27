@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.gastozen.data.db.AppDatabase
 import com.gastozen.data.repository.*
 import com.gastozen.domain.usecase.*
+import com.gastozen.ui.atividades.AtividadesViewModel
 import com.gastozen.ui.categorias.CategoriasViewModel
 import com.gastozen.ui.comprovante.ReceberComprovanteViewModel
 import com.gastozen.ui.despesasfixas.DespesasFixasViewModel
@@ -37,6 +38,8 @@ class AppViewModelFactory(
     private val pagamentoDespesaRepo by lazy { PagamentoDespesaFixaRepository(db.pagamentoDespesaFixaDao()) }
     private val cartaoRepo by lazy { CartaoCreditoRepository(db.cartaoCreditoDao()) }
     private val pagamentoFaturaRepo by lazy { PagamentoFaturaRepository(db.pagamentoFaturaDao()) }
+    private val atividadeRepo by lazy { AtividadeRepository(db.atividadeDao()) }
+    private val avaliacaoRepo by lazy { AvaliacaoDiaRepository(db.avaliacaoDiaDao()) }
 
     private val criarUseCase  by lazy { CriarLancamentoUseCase(lancamentoRepo, produtoRepo) }
     private val regraUseCase  by lazy { SalvarRegraCategoriaUseCase(regraRepo) }
@@ -85,6 +88,9 @@ class AppViewModelFactory(
 
             modelClass.isAssignableFrom(CartoesViewModel::class.java) ->
                 CartoesViewModel(cartaoRepo, lancamentoRepo, pagamentoFaturaRepo) as T
+
+            modelClass.isAssignableFrom(AtividadesViewModel::class.java) ->
+                AtividadesViewModel(atividadeRepo, avaliacaoRepo) as T
 
             else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
         }

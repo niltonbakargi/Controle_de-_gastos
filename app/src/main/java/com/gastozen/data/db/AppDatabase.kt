@@ -23,9 +23,11 @@ import kotlinx.coroutines.launch
         DespesaFixa::class,
         PagamentoDespesaFixa::class,
         CartaoCredito::class,
-        PagamentoFatura::class
+        PagamentoFatura::class,
+        com.gastozen.data.model.Atividade::class,
+        com.gastozen.data.model.AvaliacaoDia::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -41,6 +43,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun pagamentoDespesaFixaDao(): PagamentoDespesaFixaDao
     abstract fun cartaoCreditoDao(): CartaoCreditoDao
     abstract fun pagamentoFaturaDao(): PagamentoFaturaDao
+    abstract fun atividadeDao(): AtividadeDao
+    abstract fun avaliacaoDiaDao(): AvaliacaoDiaDao
 
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
@@ -162,6 +166,32 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `atividades` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `quadrante` TEXT NOT NULL,
+                        `texto` TEXT NOT NULL,
+                        `dataAgendada` TEXT,
+                        `criadoEm` INTEGER NOT NULL,
+                        `concluida` INTEGER NOT NULL DEFAULT 0
+                    )
+                """.trimIndent())
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `avaliacoes_dia` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `data` TEXT NOT NULL,
+                        `nota` INTEGER NOT NULL,
+                        `justificativa` TEXT,
+                        `criadoEm` INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_avaliacoes_dia_data` ON `avaliacoes_dia` (`data`)")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: buildDatabase(context).also { INSTANCE = it }
@@ -174,7 +204,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 "gastozen.db"
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

@@ -105,3 +105,20 @@ class PagamentoFaturaRepository(private val dao: PagamentoFaturaDao) {
     suspend fun update(p: PagamentoFatura) = dao.update(p)
     suspend fun deleteById(id: Long) = dao.deleteById(id)
 }
+
+class AtividadeRepository(private val dao: com.gastozen.data.db.AtividadeDao) {
+    fun observarPorQuadrante(q: com.gastozen.data.model.QuadranteAtividade) = dao.observarPorQuadrante(q)
+    fun observarParaHoje(hoje: String) = dao.observarParaHoje(hoje)
+    fun observarPorData(data: String) = dao.observarPorData(data)
+    fun observarDatasComAtividade() = dao.observarDatasComAtividade()
+    suspend fun inserir(a: com.gastozen.data.model.Atividade) = dao.inserir(a)
+    suspend fun atualizar(a: com.gastozen.data.model.Atividade) = dao.atualizar(a)
+    suspend fun deletar(a: com.gastozen.data.model.Atividade) = dao.deletar(a)
+}
+
+class AvaliacaoDiaRepository(private val dao: com.gastozen.data.db.AvaliacaoDiaDao) {
+    suspend fun buscarPorData(data: String) = dao.buscarPorData(data)
+    fun observarHistorico() = dao.observarHistorico()
+    suspend fun salvar(a: com.gastozen.data.model.AvaliacaoDia) = dao.salvar(a)
+    suspend fun deletar(a: com.gastozen.data.model.AvaliacaoDia) = dao.deletar(a)
+}

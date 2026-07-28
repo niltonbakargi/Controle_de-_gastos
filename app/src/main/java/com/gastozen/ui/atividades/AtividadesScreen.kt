@@ -1,5 +1,6 @@
 package com.gastozen.ui.atividades
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -13,10 +14,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.gastozen.data.model.Atividade
 import com.gastozen.data.model.QuadranteAtividade
 
@@ -31,26 +34,24 @@ fun AtividadesScreen(
     viewModel: AtividadesViewModel,
     onCalendario: () -> Unit,
     onAvaliacao: () -> Unit,
-    onBack: () -> Unit
+    onGastos: () -> Unit,
+    onGraficoAvaliacao: () -> Unit
 ) {
-    val projetos   by viewModel.projetos.collectAsState()
-    val paraHoje   by viewModel.paraHoje.collectAsState()
-    val fantasmas  by viewModel.fantasmas.collectAsState()
+    val projetos    by viewModel.projetos.collectAsState()
+    val paraHoje    by viewModel.paraHoje.collectAsState()
+    val fantasmas   by viewModel.fantasmas.collectAsState()
     val importantes by viewModel.importantes.collectAsState()
+    val subAtividades by viewModel.subAtividades.collectAsState()
 
     var dialogQuadrante by remember { mutableStateOf<QuadranteAtividade?>(null) }
     var dialogParaAmanha by remember { mutableStateOf(false) }
     var editandoAtividade by remember { mutableStateOf<Atividade?>(null) }
+    var adicionandoFilhoA by remember { mutableStateOf<Atividade?>(null) }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Controle de Atividades") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, "Voltar")
-                    }
-                },
                 actions = {
                     IconButton(onClick = onCalendario) {
                         Icon(Icons.Default.CalendarMonth, "Calendario")
@@ -59,27 +60,53 @@ fun AtividadesScreen(
             )
         },
         bottomBar = {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(
-                    onClick = { dialogParaAmanha = true },
-                    modifier = Modifier.weight(1f)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.WbSunny, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Para Amanha")
+                    OutlinedButton(
+                        onClick = { dialogParaAmanha = true },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.WbSunny, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Para Amanha", maxLines = 1)
+                    }
+                    Button(
+                        onClick = onAvaliacao,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.Star, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Avaliacao", maxLines = 1)
+                    }
                 }
-                Button(
-                    onClick = onAvaliacao,
-                    modifier = Modifier.weight(1f)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.Star, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Avaliacao do Dia")
+                    OutlinedButton(
+                        onClick = onGastos,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.AccountBalance, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Gastos", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = onGraficoAvaliacao,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.BarChart, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Grafico", maxLines = 1)
+                    }
                 }
             }
         }
@@ -101,21 +128,25 @@ fun AtividadesScreen(
                     titulo = "Projetos",
                     itens = projetos,
                     cor = CorProjetos,
+                    subAtividades = subAtividades,
                     modifier = Modifier.weight(1f),
                     onAdicionar = { dialogQuadrante = QuadranteAtividade.PROJETOS },
                     onConcluir = { viewModel.concluir(it) },
                     onDeletar = { viewModel.deletar(it) },
-                    onEditar = { editandoAtividade = it }
+                    onEditar = { editandoAtividade = it },
+                    onAdicionarFilho = { adicionandoFilhoA = it }
                 )
                 QuadranteCard(
                     titulo = "Para Hoje",
                     itens = paraHoje,
                     cor = CorParaHoje,
+                    subAtividades = subAtividades,
                     modifier = Modifier.weight(1f),
                     onAdicionar = { dialogQuadrante = QuadranteAtividade.PARA_HOJE },
                     onConcluir = { viewModel.concluir(it) },
                     onDeletar = { viewModel.deletar(it) },
-                    onEditar = { editandoAtividade = it }
+                    onEditar = { editandoAtividade = it },
+                    onAdicionarFilho = { adicionandoFilhoA = it }
                 )
             }
             Row(
@@ -128,21 +159,25 @@ fun AtividadesScreen(
                     titulo = "Fantasmas",
                     itens = fantasmas,
                     cor = CorFantasmas,
+                    subAtividades = subAtividades,
                     modifier = Modifier.weight(1f),
                     onAdicionar = { dialogQuadrante = QuadranteAtividade.FANTASMAS },
                     onConcluir = { viewModel.concluir(it) },
                     onDeletar = { viewModel.deletar(it) },
-                    onEditar = { editandoAtividade = it }
+                    onEditar = { editandoAtividade = it },
+                    onAdicionarFilho = { adicionandoFilhoA = it }
                 )
                 QuadranteCard(
                     titulo = "Importantes",
                     itens = importantes,
                     cor = CorImportantes,
+                    subAtividades = subAtividades,
                     modifier = Modifier.weight(1f),
                     onAdicionar = { dialogQuadrante = QuadranteAtividade.IMPORTANTES },
                     onConcluir = { viewModel.concluir(it) },
                     onDeletar = { viewModel.deletar(it) },
-                    onEditar = { editandoAtividade = it }
+                    onEditar = { editandoAtividade = it },
+                    onAdicionarFilho = { adicionandoFilhoA = it }
                 )
             }
         }
@@ -178,6 +213,7 @@ fun AtividadesScreen(
         TextoDialog(
             titulo = "Editar",
             textoInicial = atividade.texto,
+            confirmLabel = "Salvar",
             onConfirmar = { novoTexto ->
                 viewModel.editar(atividade, novoTexto)
                 editandoAtividade = null
@@ -185,18 +221,36 @@ fun AtividadesScreen(
             onDismiss = { editandoAtividade = null }
         )
     }
+
+    // Dialog: adicionar sub-atividade
+    adicionandoFilhoA?.let { pai ->
+        TextoDialog(
+            titulo = "Sub-tarefa de: ${pai.texto.take(30)}",
+            placeholder = "Descricao da sub-tarefa...",
+            confirmLabel = "Adicionar",
+            onConfirmar = { texto ->
+                viewModel.adicionarFilho(pai, texto)
+                adicionandoFilhoA = null
+            },
+            onDismiss = { adicionandoFilhoA = null }
+        )
+    }
 }
+
+// ─── Quadrante Card ──────────────────────────────────────────────────────────
 
 @Composable
 private fun QuadranteCard(
     titulo: String,
     itens: List<Atividade>,
     cor: Color,
+    subAtividades: Map<Long, List<Atividade>>,
     modifier: Modifier = Modifier,
     onAdicionar: () -> Unit,
     onConcluir: (Atividade) -> Unit,
     onDeletar: (Atividade) -> Unit,
-    onEditar: (Atividade) -> Unit
+    onEditar: (Atividade) -> Unit,
+    onAdicionarFilho: (Atividade) -> Unit
 ) {
     Column(
         modifier = modifier
@@ -239,24 +293,104 @@ private fun QuadranteCard(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             items(itens, key = { it.id }) { atividade ->
-                AtividadeItem(
+                val filhos = subAtividades[atividade.id] ?: emptyList()
+                AtividadeComFilhos(
                     atividade = atividade,
-                    onConcluir = { onConcluir(atividade) },
-                    onDeletar = { onDeletar(atividade) },
-                    onEditar = { onEditar(atividade) }
+                    filhos = filhos,
+                    onConcluir = onConcluir,
+                    onDeletar = onDeletar,
+                    onEditar = onEditar,
+                    onAdicionarFilho = onAdicionarFilho
                 )
             }
         }
     }
 }
 
+// ─── Item pai + filhos inline ─────────────────────────────────────────────────
+
+@Composable
+private fun AtividadeComFilhos(
+    atividade: Atividade,
+    filhos: List<Atividade>,
+    onConcluir: (Atividade) -> Unit,
+    onDeletar: (Atividade) -> Unit,
+    onEditar: (Atividade) -> Unit,
+    onAdicionarFilho: (Atividade) -> Unit
+) {
+    Column {
+        AtividadeItem(
+            atividade = atividade,
+            temFilhos = filhos.isNotEmpty(),
+            onConcluir = { onConcluir(atividade) },
+            onDeletar = { onDeletar(atividade) },
+            onEditar = { onEditar(atividade) },
+            onAdicionarFilho = { onAdicionarFilho(atividade) }
+        )
+
+        filhos.forEachIndexed { index, filho ->
+            val isUltimo = index == filhos.size - 1
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ConectorArvore(
+                    isUltimo = isUltimo,
+                    modifier = Modifier
+                        .width(16.dp)
+                        .height(28.dp)
+                )
+                SubAtividadeItem(
+                    atividade = filho,
+                    onConcluir = { onConcluir(filho) },
+                    onDeletar = { onDeletar(filho) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+// ─── Conector visual (├── / └──) ─────────────────────────────────────────────
+
+@Composable
+private fun ConectorArvore(isUltimo: Boolean, modifier: Modifier = Modifier) {
+    val lineColor = Color(0xFF607D8B).copy(alpha = 0.6f)
+    Canvas(modifier = modifier) {
+        val stroke = 1.2.dp.toPx()
+        val midX = size.width * 0.35f
+        val midY = size.height / 2f
+
+        // Linha vertical (de cima até o meio, ou até o fim se não é último)
+        drawLine(
+            color = lineColor,
+            start = Offset(midX, 0f),
+            end = Offset(midX, if (isUltimo) midY else size.height),
+            strokeWidth = stroke
+        )
+        // Linha horizontal (do meio para a direita)
+        drawLine(
+            color = lineColor,
+            start = Offset(midX, midY),
+            end = Offset(size.width, midY),
+            strokeWidth = stroke
+        )
+    }
+}
+
+// ─── Item raiz ───────────────────────────────────────────────────────────────
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun AtividadeItem(
     atividade: Atividade,
+    temFilhos: Boolean,
     onConcluir: () -> Unit,
     onDeletar: () -> Unit,
-    onEditar: () -> Unit
+    onEditar: () -> Unit,
+    onAdicionarFilho: () -> Unit
 ) {
     var menuAberto by remember { mutableStateOf(false) }
 
@@ -282,6 +416,14 @@ private fun AtividadeItem(
                     tint = Color(0xFF607D8B)
                 )
             }
+            if (temFilhos) {
+                Icon(
+                    Icons.Default.AccountTree,
+                    contentDescription = null,
+                    modifier = Modifier.size(10.dp),
+                    tint = Color(0xFF607D8B).copy(alpha = 0.7f)
+                )
+            }
             Text(
                 text = atividade.texto,
                 style = MaterialTheme.typography.bodySmall,
@@ -297,6 +439,11 @@ private fun AtividadeItem(
                 onClick = { menuAberto = false; onEditar() }
             )
             DropdownMenuItem(
+                text = { Text("Adicionar sub-tarefa") },
+                leadingIcon = { Icon(Icons.Default.SubdirectoryArrowRight, null) },
+                onClick = { menuAberto = false; onAdicionarFilho() }
+            )
+            DropdownMenuItem(
                 text = { Text("Concluir") },
                 leadingIcon = { Icon(Icons.Default.Check, null) },
                 onClick = { menuAberto = false; onConcluir() }
@@ -310,11 +457,69 @@ private fun AtividadeItem(
     }
 }
 
+// ─── Sub-item (filho) ─────────────────────────────────────────────────────────
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun SubAtividadeItem(
+    atividade: Atividade,
+    onConcluir: () -> Unit,
+    onDeletar: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var menuAberto by remember { mutableStateOf(false) }
+
+    Box(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color.White.copy(alpha = 0.45f))
+                .combinedClickable(
+                    onClick = { menuAberto = true },
+                    onLongClick = { onConcluir() }
+                )
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.ArrowForward,
+                contentDescription = null,
+                modifier = Modifier.size(9.dp),
+                tint = Color(0xFF607D8B).copy(alpha = 0.7f)
+            )
+            Spacer(Modifier.width(3.dp))
+            Text(
+                text = atividade.texto,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                color = Color(0xFF37474F),
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        DropdownMenu(expanded = menuAberto, onDismissRequest = { menuAberto = false }) {
+            DropdownMenuItem(
+                text = { Text("Concluir") },
+                leadingIcon = { Icon(Icons.Default.Check, null) },
+                onClick = { menuAberto = false; onConcluir() }
+            )
+            DropdownMenuItem(
+                text = { Text("Excluir") },
+                leadingIcon = { Icon(Icons.Default.Delete, null) },
+                onClick = { menuAberto = false; onDeletar() }
+            )
+        }
+    }
+}
+
+// ─── Dialog genérico ─────────────────────────────────────────────────────────
+
 @Composable
 fun TextoDialog(
     titulo: String,
     textoInicial: String = "",
     placeholder: String = "Digite aqui...",
+    confirmLabel: String = "Adicionar",
     onConfirmar: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -335,7 +540,7 @@ fun TextoDialog(
         },
         confirmButton = {
             TextButton(onClick = { onConfirmar(texto) }) {
-                Text("Adicionar")
+                Text(confirmLabel)
             }
         },
         dismissButton = {

@@ -14,8 +14,8 @@ import com.gastozen.ui.atividades.AtividadesScreen
 import com.gastozen.ui.atividades.AtividadesViewModel
 import com.gastozen.ui.atividades.AvaliacaoDiaScreen
 import com.gastozen.ui.atividades.CalendarioAtividadesScreen
+import com.gastozen.ui.atividades.GraficoAvaliacaoScreen
 import com.gastozen.ui.cartoes.CartoesScreen
-import com.gastozen.ui.home.HomeSelectorScreen
 import com.gastozen.ui.cartoes.CartoesViewModel
 import com.gastozen.ui.cartoes.FaturaScreen
 import com.gastozen.ui.categorias.CategoriasScreen
@@ -59,10 +59,10 @@ object Routes {
     const val DESPESAS_FIXAS         = "despesas_fixas"
     const val CARTOES                = "cartoes"
     const val FATURA                 = "fatura/{cartaoId}"
-    const val HOME_SELECTOR          = "home_selector"
     const val ATIVIDADES             = "atividades"
     const val CALENDARIO_ATIVIDADES  = "calendario_atividades"
     const val AVALIACAO_DIA          = "avaliacao_dia"
+    const val GRAFICO_AVALIACAO      = "grafico_avaliacao"
 
     fun classificarProdutos(lancamentoId: Long) = "classificar_produtos/$lancamentoId"
     fun fatura(cartaoId: Long) = "fatura/$cartaoId"
@@ -78,23 +78,17 @@ fun MainNavGraph(
 ) {
     NavHost(
         navController = navController,
-        startDestination = Routes.HOME_SELECTOR,
+        startDestination = Routes.ATIVIDADES,
         modifier = modifier
     ) {
-        composable(Routes.HOME_SELECTOR) {
-            HomeSelectorScreen(
-                onGastos = { navController.navigate(Routes.DASHBOARD) },
-                onAtividades = { navController.navigate(Routes.ATIVIDADES) }
-            )
-        }
-
         composable(Routes.ATIVIDADES) {
             val vm: AtividadesViewModel = viewModel(factory = factory)
             AtividadesScreen(
                 viewModel = vm,
                 onCalendario = { navController.navigate(Routes.CALENDARIO_ATIVIDADES) },
                 onAvaliacao = { navController.navigate(Routes.AVALIACAO_DIA) },
-                onBack = { navController.popBackStack() }
+                onGastos = { navController.navigate(Routes.DASHBOARD) },
+                onGraficoAvaliacao = { navController.navigate(Routes.GRAFICO_AVALIACAO) }
             )
         }
 
@@ -109,6 +103,14 @@ fun MainNavGraph(
         composable(Routes.AVALIACAO_DIA) {
             val vm: AtividadesViewModel = viewModel(factory = factory)
             AvaliacaoDiaScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Routes.GRAFICO_AVALIACAO) {
+            val vm: AtividadesViewModel = viewModel(factory = factory)
+            GraficoAvaliacaoScreen(
                 viewModel = vm,
                 onBack = { navController.popBackStack() }
             )

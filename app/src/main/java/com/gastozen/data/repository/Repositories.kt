@@ -111,6 +111,7 @@ class AtividadeRepository(private val dao: com.gastozen.data.db.AtividadeDao) {
     fun observarParaHoje(hoje: String) = dao.observarParaHoje(hoje)
     fun observarPorData(data: String) = dao.observarPorData(data)
     fun observarDatasComAtividade() = dao.observarDatasComAtividade()
+    fun observarTodosFilhos() = dao.observarTodosFilhos()
     suspend fun inserir(a: com.gastozen.data.model.Atividade) = dao.inserir(a)
     suspend fun atualizar(a: com.gastozen.data.model.Atividade) = dao.atualizar(a)
     suspend fun deletar(a: com.gastozen.data.model.Atividade) = dao.deletar(a)

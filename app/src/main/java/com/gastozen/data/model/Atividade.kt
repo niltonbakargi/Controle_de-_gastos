@@ -15,7 +15,8 @@ data class Atividade(
     val texto: String,
     val dataAgendada: String? = null, // "yyyy-MM-dd" — null = sem agendamento
     val criadoEm: Long = System.currentTimeMillis(),
-    val concluida: Boolean = false
+    val concluida: Boolean = false,
+    val parentId: Long? = null       // null = item raiz; não-null = sub-atividade
 )
 
 @Entity(tableName = "avaliacoes_dia", indices = [Index(value = ["data"], unique = true)])

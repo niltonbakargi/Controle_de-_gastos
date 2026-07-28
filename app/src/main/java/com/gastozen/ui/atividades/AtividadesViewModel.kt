@@ -44,6 +44,11 @@ class AtividadesViewModel(
         .map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
+    val subAtividades: StateFlow<Map<Long, List<Atividade>>> = atividadeRepo
+        .observarTodosFilhos()
+        .map { filhos -> filhos.groupBy { it.parentId ?: 0L } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
     // ── Avaliacao ──────────────────────────────────────────────────────────────
 
     private val _avaliacaoHoje = MutableStateFlow<AvaliacaoDia?>(null)
@@ -69,6 +74,19 @@ class AtividadesViewModel(
         if (texto.isBlank()) return
         viewModelScope.launch {
             atividadeRepo.inserir(Atividade(quadrante = quadrante, texto = texto.trim()))
+        }
+    }
+
+    fun adicionarFilho(pai: Atividade, texto: String) {
+        if (texto.isBlank()) return
+        viewModelScope.launch {
+            atividadeRepo.inserir(
+                Atividade(
+                    quadrante = pai.quadrante,
+                    texto = texto.trim(),
+                    parentId = pai.id
+                )
+            )
         }
     }
 

@@ -11,7 +11,7 @@ interface AtividadeDao {
 
     @Query("""
         SELECT * FROM atividades
-        WHERE quadrante = :quadrante AND concluida = 0
+        WHERE quadrante = :quadrante AND concluida = 0 AND parentId IS NULL
         ORDER BY criadoEm ASC
     """)
     fun observarPorQuadrante(quadrante: QuadranteAtividade): Flow<List<Atividade>>
@@ -20,7 +20,7 @@ interface AtividadeDao {
         SELECT * FROM atividades
         WHERE (quadrante = 'PARA_HOJE'
                OR (quadrante = 'AGENDADA' AND dataAgendada <= :hoje))
-          AND concluida = 0
+          AND concluida = 0 AND parentId IS NULL
         ORDER BY dataAgendada ASC, criadoEm ASC
     """)
     fun observarParaHoje(hoje: String): Flow<List<Atividade>>
@@ -37,6 +37,13 @@ interface AtividadeDao {
         WHERE dataAgendada IS NOT NULL AND concluida = 0
     """)
     fun observarDatasComAtividade(): Flow<List<String>>
+
+    @Query("""
+        SELECT * FROM atividades
+        WHERE parentId IS NOT NULL AND concluida = 0
+        ORDER BY parentId ASC, criadoEm ASC
+    """)
+    fun observarTodosFilhos(): Flow<List<Atividade>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun inserir(atividade: Atividade): Long

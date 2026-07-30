@@ -58,6 +58,18 @@ class AtividadesViewModel(
         .observarHistorico()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    // Ultimos 7 dias (incluindo hoje) sem avaliacao registrada
+    val diasSemAvaliacao: StateFlow<List<LocalDate>> = historicoAvaliacoes
+        .map { historico ->
+            val datasAvaliadas = historico.map { it.data }.toSet()
+            val hoje = LocalDate.now()
+            (0..6).mapNotNull { offset ->
+                val data = hoje.minusDays(offset.toLong())
+                if (data.format(ISO) !in datasAvaliadas) data else null
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     init {
         carregarAvaliacaoHoje()
     }
@@ -138,16 +150,23 @@ class AtividadesViewModel(
     // ── Avaliacao do dia ───────────────────────────────────────────────────────
 
     fun salvarAvaliacao(nota: Int, justificativa: String) {
+        salvarAvaliacaoParaData(hoje, nota, justificativa)
+    }
+
+    fun salvarAvaliacaoParaData(data: String, nota: Int, justificativa: String) {
         viewModelScope.launch {
             val avaliacao = AvaliacaoDia(
-                data = hoje,
+                data = data,
                 nota = nota,
                 justificativa = justificativa.takeIf { it.isNotBlank() }
             )
             avaliacaoRepo.salvar(avaliacao)
-            _avaliacaoHoje.value = avaliacao
+            if (data == hoje) _avaliacaoHoje.value = avaliacao
         }
     }
+
+    suspend fun buscarAvaliacaoPorData(data: String): AvaliacaoDia? =
+        avaliacaoRepo.buscarPorData(data)
 
     fun deletarAvaliacao(avaliacao: AvaliacaoDia) {
         viewModelScope.launch {

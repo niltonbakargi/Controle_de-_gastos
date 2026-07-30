@@ -32,24 +32,60 @@ fun AvaliacaoDiaScreen(
     viewModel: AtividadesViewModel,
     onBack: () -> Unit
 ) {
-    val avaliacaoHoje by viewModel.avaliacaoHoje.collectAsState()
-    val historico by viewModel.historicoAvaliacoes.collectAsState()
+    val avaliacaoHoje      by viewModel.avaliacaoHoje.collectAsState()
+    val historico          by viewModel.historicoAvaliacoes.collectAsState()
+    val diasSemAvaliacao   by viewModel.diasSemAvaliacao.collectAsState()
 
-    var mostrarHistorico by remember { mutableStateOf(false) }
+    val hoje = remember { LocalDate.now() }
+    val diasPassados = remember(diasSemAvaliacao) {
+        diasSemAvaliacao.filter { it.isBefore(hoje) }
+    }
+
+    var mostrarHistorico     by remember { mutableStateOf(false) }
+    var dataSelecionada      by remember { mutableStateOf<LocalDate?>(null) }
+    var avaliacaoSelecionada by remember { mutableStateOf<AvaliacaoDia?>(null) }
+
+    // Carrega avaliacao do dia selecionado (apenas para datas passadas)
+    LaunchedEffect(dataSelecionada) {
+        val data = dataSelecionada
+        if (data != null && !data.isEqual(hoje)) {
+            avaliacaoSelecionada = viewModel.buscarAvaliacaoPorData(data.format(ISO))
+        } else {
+            avaliacaoSelecionada = null
+        }
+    }
+
+    val titulo = when {
+        mostrarHistorico   -> "Historico de Avaliacoes"
+        dataSelecionada != null -> {
+            val d = dataSelecionada!!
+            if (d.isEqual(hoje)) "Avaliacao de Hoje"
+            else "Avaliacao de ${d.format(FORMATTER_EXIBICAO)}"
+        }
+        diasPassados.isNotEmpty() -> "Dias sem avaliacao"
+        else -> "Avaliacao do Dia"
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (mostrarHistorico) "Historico de Avaliacoes" else "Avaliacao do Dia") },
+                title = { Text(titulo) },
                 navigationIcon = {
                     IconButton(onClick = {
-                        if (mostrarHistorico) mostrarHistorico = false else onBack()
+                        when {
+                            mostrarHistorico -> mostrarHistorico = false
+                            dataSelecionada != null -> {
+                                if (diasPassados.isNotEmpty()) dataSelecionada = null
+                                else onBack()
+                            }
+                            else -> onBack()
+                        }
                     }) {
                         Icon(Icons.Default.ArrowBack, "Voltar")
                     }
                 },
                 actions = {
-                    if (!mostrarHistorico) {
+                    if (!mostrarHistorico && dataSelecionada == null) {
                         TextButton(onClick = { mostrarHistorico = true }) {
                             Text("Historico")
                         }
@@ -58,34 +94,175 @@ fun AvaliacaoDiaScreen(
             )
         }
     ) { padding ->
-        if (mostrarHistorico) {
-            HistoricoContent(
-                historico = historico,
-                onDeletar = { viewModel.deletarAvaliacao(it) },
-                modifier = Modifier.padding(padding)
-            )
-        } else {
-            AvaliacaoContent(
-                avaliacaoHoje = avaliacaoHoje,
-                onSalvar = { nota, justificativa ->
-                    viewModel.salvarAvaliacao(nota, justificativa)
-                },
-                onDeletar = { viewModel.deletarAvaliacao(it) },
-                modifier = Modifier.padding(padding)
-            )
+        when {
+            mostrarHistorico -> {
+                HistoricoContent(
+                    historico = historico,
+                    onDeletar = { viewModel.deletarAvaliacao(it) },
+                    modifier = Modifier.padding(padding)
+                )
+            }
+
+            dataSelecionada != null -> {
+                val data = dataSelecionada!!
+                val isHoje = data.isEqual(hoje)
+                val avaliacao = if (isHoje) avaliacaoHoje else avaliacaoSelecionada
+
+                AvaliacaoContent(
+                    dataLabel = if (isHoje) "Hoje" else data.format(FORMATTER_EXIBICAO),
+                    avaliacaoHoje = avaliacao,
+                    onSalvar = { nota, just ->
+                        viewModel.salvarAvaliacaoParaData(data.format(ISO), nota, just)
+                        if (!isHoje) {
+                            // Atualiza estado local e volta ao seletor
+                            avaliacaoSelecionada = AvaliacaoDia(
+                                data = data.format(ISO),
+                                nota = nota,
+                                justificativa = just.takeIf { it.isNotBlank() }
+                            )
+                            dataSelecionada = null
+                        }
+                    },
+                    onDeletar = { av ->
+                        viewModel.deletarAvaliacao(av)
+                        if (!isHoje) avaliacaoSelecionada = null
+                    },
+                    modifier = Modifier.padding(padding)
+                )
+            }
+
+            diasPassados.isNotEmpty() -> {
+                // Mostra seletor com todos os dias pendentes (passados + hoje se pendente)
+                SeletorDiaContent(
+                    dias = diasSemAvaliacao,
+                    hoje = hoje,
+                    onSelecionarDia = { dataSelecionada = it },
+                    modifier = Modifier.padding(padding)
+                )
+            }
+
+            else -> {
+                // Apenas hoje pendente — vai direto para o formulario
+                AvaliacaoContent(
+                    dataLabel = "Hoje",
+                    avaliacaoHoje = avaliacaoHoje,
+                    onSalvar = { nota, just -> viewModel.salvarAvaliacao(nota, just) },
+                    onDeletar = { viewModel.deletarAvaliacao(it) },
+                    modifier = Modifier.padding(padding)
+                )
+            }
         }
     }
 }
 
+// ─── Seletor de dias pendentes ────────────────────────────────────────────────
+
+@Composable
+private fun SeletorDiaContent(
+    dias: List<LocalDate>,
+    hoje: LocalDate,
+    onSelecionarDia: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxSize()) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer
+            )
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer
+                )
+                Text(
+                    text = "Voce tem ${dias.size} dia(s) sem avaliacao. Escolha qual avaliar:",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(dias) { data ->
+                val isHoje = data.isEqual(hoje)
+                val label = if (isHoje) "Hoje — ${data.format(FORMATTER_EXIBICAO)}"
+                            else data.format(FORMATTER_EXIBICAO)
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelecionarDia(data) },
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isHoje)
+                            MaterialTheme.colorScheme.primaryContainer
+                        else
+                            MaterialTheme.colorScheme.surface
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Star,
+                                contentDescription = null,
+                                tint = if (isHoje) MaterialTheme.colorScheme.primary
+                                       else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (isHoje) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isHoje) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Icon(
+                            Icons.Default.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ─── Formulario / resultado da avaliacao ─────────────────────────────────────
+
 @Composable
 private fun AvaliacaoContent(
+    dataLabel: String,
     avaliacaoHoje: AvaliacaoDia?,
     onSalvar: (Int, String) -> Unit,
     onDeletar: (AvaliacaoDia) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (avaliacaoHoje != null) {
-        // Ja avaliado hoje
         Column(
             modifier = modifier
                 .fillMaxSize()
@@ -94,7 +271,7 @@ private fun AvaliacaoContent(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             Text(
-                text = "Avaliacao de hoje",
+                text = "Avaliacao de $dataLabel",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -129,9 +306,8 @@ private fun AvaliacaoContent(
             }
         }
     } else {
-        // Formulario de avaliacao
         var notaSelecionada by remember { mutableStateOf(5) }
-        var justificativa by remember { mutableStateOf("") }
+        var justificativa   by remember { mutableStateOf("") }
 
         Column(
             modifier = modifier
@@ -141,7 +317,7 @@ private fun AvaliacaoContent(
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             Text(
-                text = "Como foi o seu dia?",
+                text = "Como foi $dataLabel?",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
@@ -153,7 +329,6 @@ private fun AvaliacaoContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            // Botoes de nota 0-10
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -210,6 +385,8 @@ private fun AvaliacaoContent(
     }
 }
 
+// ─── Historico ───────────────────────────────────────────────────────────────
+
 @Composable
 private fun HistoricoContent(
     historico: List<AvaliacaoDia>,
@@ -235,10 +412,7 @@ private fun HistoricoContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Media geral",
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    Text(text = "Media geral", style = MaterialTheme.typography.titleMedium)
                     Text(
                         text = "%.1f".format(media),
                         style = MaterialTheme.typography.headlineMedium,
@@ -250,10 +424,7 @@ private fun HistoricoContent(
         }
 
         if (historico.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     text = "Nenhuma avaliacao registrada ainda.",
                     style = MaterialTheme.typography.bodyLarge,
@@ -337,12 +508,10 @@ private fun AvaliacaoHistoricoItem(
     }
 }
 
+// ─── Widgets auxiliares ───────────────────────────────────────────────────────
+
 @Composable
-private fun NotaButton(
-    nota: Int,
-    selecionada: Boolean,
-    onClick: () -> Unit
-) {
+private fun NotaButton(nota: Int, selecionada: Boolean, onClick: () -> Unit) {
     val cor = nota.corNota()
     Box(
         modifier = Modifier

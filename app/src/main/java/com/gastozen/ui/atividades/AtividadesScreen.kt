@@ -2,6 +2,7 @@ package com.gastozen.ui.atividades
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -47,143 +48,196 @@ fun AtividadesScreen(
     var dialogParaAmanha by remember { mutableStateOf(false) }
     var editandoAtividade by remember { mutableStateOf<Atividade?>(null) }
     var adicionandoFilhoA by remember { mutableStateOf<Atividade?>(null) }
+    var quadranteExpandido by remember { mutableStateOf<QuadranteAtividade?>(null) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Controle de Atividades") },
-                actions = {
-                    IconButton(onClick = onCalendario) {
-                        Icon(Icons.Default.CalendarMonth, "Calendario")
+    if (quadranteExpandido != null) {
+        val q = quadranteExpandido!!
+        val itens = when (q) {
+            QuadranteAtividade.PROJETOS    -> projetos
+            QuadranteAtividade.PARA_HOJE   -> paraHoje
+            QuadranteAtividade.FANTASMAS   -> fantasmas
+            QuadranteAtividade.IMPORTANTES -> importantes
+            else                           -> emptyList()
+        }
+        val cor = when (q) {
+            QuadranteAtividade.PROJETOS    -> CorProjetos
+            QuadranteAtividade.PARA_HOJE   -> CorParaHoje
+            QuadranteAtividade.FANTASMAS   -> CorFantasmas
+            QuadranteAtividade.IMPORTANTES -> CorImportantes
+            else                           -> Color.White
+        }
+
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(q.label()) },
+                    navigationIcon = {
+                        IconButton(onClick = { quadranteExpandido = null }) {
+                            Icon(Icons.Default.ArrowBack, "Voltar")
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { dialogQuadrante = q }) {
+                            Icon(Icons.Default.Add, "Adicionar")
+                        }
+                    }
+                )
+            }
+        ) { padding ->
+            QuadranteListaExpandida(
+                itens = itens,
+                subAtividades = subAtividades,
+                cor = cor,
+                modifier = Modifier.padding(padding),
+                onConcluir = { viewModel.concluir(it) },
+                onDeletar  = { viewModel.deletar(it) },
+                onEditar   = { editandoAtividade = it },
+                onAdicionarFilho = { adicionandoFilhoA = it }
+            )
+        }
+    } else {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("Controle de Atividades") },
+                    actions = {
+                        IconButton(onClick = onCalendario) {
+                            Icon(Icons.Default.CalendarMonth, "Calendario")
+                        }
+                    }
+                )
+            },
+            bottomBar = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { dialogParaAmanha = true },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.WbSunny, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Para Amanha", maxLines = 1)
+                        }
+                        Button(
+                            onClick = onAvaliacao,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.Star, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Avaliacao", maxLines = 1)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onGastos,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.AccountBalance, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Gastos", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onGraficoAvaliacao,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.BarChart, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Grafico", maxLines = 1)
+                        }
                     }
                 }
-            )
-        },
-        bottomBar = {
+            }
+        ) { padding ->
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = { dialogParaAmanha = true },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.WbSunny, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Para Amanha", maxLines = 1)
-                    }
-                    Button(
-                        onClick = onAvaliacao,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.Star, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Avaliacao", maxLines = 1)
-                    }
+                    QuadranteCard(
+                        titulo = "Projetos",
+                        itens = projetos,
+                        cor = CorProjetos,
+                        subAtividades = subAtividades,
+                        modifier = Modifier.weight(1f),
+                        onAdicionar = { dialogQuadrante = QuadranteAtividade.PROJETOS },
+                        onExpandir  = { quadranteExpandido = QuadranteAtividade.PROJETOS },
+                        onConcluir  = { viewModel.concluir(it) },
+                        onDeletar   = { viewModel.deletar(it) },
+                        onEditar    = { editandoAtividade = it },
+                        onAdicionarFilho = { adicionandoFilhoA = it }
+                    )
+                    QuadranteCard(
+                        titulo = "Para Hoje",
+                        itens = paraHoje,
+                        cor = CorParaHoje,
+                        subAtividades = subAtividades,
+                        modifier = Modifier.weight(1f),
+                        onAdicionar = { dialogQuadrante = QuadranteAtividade.PARA_HOJE },
+                        onExpandir  = { quadranteExpandido = QuadranteAtividade.PARA_HOJE },
+                        onConcluir  = { viewModel.concluir(it) },
+                        onDeletar   = { viewModel.deletar(it) },
+                        onEditar    = { editandoAtividade = it },
+                        onAdicionarFilho = { adicionandoFilhoA = it }
+                    )
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = onGastos,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.AccountBalance, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Gastos", maxLines = 1)
-                    }
-                    OutlinedButton(
-                        onClick = onGraficoAvaliacao,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.BarChart, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Grafico", maxLines = 1)
-                    }
+                    QuadranteCard(
+                        titulo = "Fantasmas",
+                        itens = fantasmas,
+                        cor = CorFantasmas,
+                        subAtividades = subAtividades,
+                        modifier = Modifier.weight(1f),
+                        onAdicionar = { dialogQuadrante = QuadranteAtividade.FANTASMAS },
+                        onExpandir  = { quadranteExpandido = QuadranteAtividade.FANTASMAS },
+                        onConcluir  = { viewModel.concluir(it) },
+                        onDeletar   = { viewModel.deletar(it) },
+                        onEditar    = { editandoAtividade = it },
+                        onAdicionarFilho = { adicionandoFilhoA = it }
+                    )
+                    QuadranteCard(
+                        titulo = "Importantes",
+                        itens = importantes,
+                        cor = CorImportantes,
+                        subAtividades = subAtividades,
+                        modifier = Modifier.weight(1f),
+                        onAdicionar = { dialogQuadrante = QuadranteAtividade.IMPORTANTES },
+                        onExpandir  = { quadranteExpandido = QuadranteAtividade.IMPORTANTES },
+                        onConcluir  = { viewModel.concluir(it) },
+                        onDeletar   = { viewModel.deletar(it) },
+                        onEditar    = { editandoAtividade = it },
+                        onAdicionarFilho = { adicionandoFilhoA = it }
+                    )
                 }
-            }
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                QuadranteCard(
-                    titulo = "Projetos",
-                    itens = projetos,
-                    cor = CorProjetos,
-                    subAtividades = subAtividades,
-                    modifier = Modifier.weight(1f),
-                    onAdicionar = { dialogQuadrante = QuadranteAtividade.PROJETOS },
-                    onConcluir = { viewModel.concluir(it) },
-                    onDeletar = { viewModel.deletar(it) },
-                    onEditar = { editandoAtividade = it },
-                    onAdicionarFilho = { adicionandoFilhoA = it }
-                )
-                QuadranteCard(
-                    titulo = "Para Hoje",
-                    itens = paraHoje,
-                    cor = CorParaHoje,
-                    subAtividades = subAtividades,
-                    modifier = Modifier.weight(1f),
-                    onAdicionar = { dialogQuadrante = QuadranteAtividade.PARA_HOJE },
-                    onConcluir = { viewModel.concluir(it) },
-                    onDeletar = { viewModel.deletar(it) },
-                    onEditar = { editandoAtividade = it },
-                    onAdicionarFilho = { adicionandoFilhoA = it }
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                QuadranteCard(
-                    titulo = "Fantasmas",
-                    itens = fantasmas,
-                    cor = CorFantasmas,
-                    subAtividades = subAtividades,
-                    modifier = Modifier.weight(1f),
-                    onAdicionar = { dialogQuadrante = QuadranteAtividade.FANTASMAS },
-                    onConcluir = { viewModel.concluir(it) },
-                    onDeletar = { viewModel.deletar(it) },
-                    onEditar = { editandoAtividade = it },
-                    onAdicionarFilho = { adicionandoFilhoA = it }
-                )
-                QuadranteCard(
-                    titulo = "Importantes",
-                    itens = importantes,
-                    cor = CorImportantes,
-                    subAtividades = subAtividades,
-                    modifier = Modifier.weight(1f),
-                    onAdicionar = { dialogQuadrante = QuadranteAtividade.IMPORTANTES },
-                    onConcluir = { viewModel.concluir(it) },
-                    onDeletar = { viewModel.deletar(it) },
-                    onEditar = { editandoAtividade = it },
-                    onAdicionarFilho = { adicionandoFilhoA = it }
-                )
             }
         }
     }
 
-    // Dialog: adicionar em quadrante
+    // ── Dialogs (funcionam nos dois modos) ────────────────────────────────────
+
     dialogQuadrante?.let { quadrante ->
         TextoDialog(
             titulo = "Adicionar em ${quadrante.label()}",
@@ -195,7 +249,6 @@ fun AtividadesScreen(
         )
     }
 
-    // Dialog: Para Amanha
     if (dialogParaAmanha) {
         TextoDialog(
             titulo = "Adicionar para amanha",
@@ -208,7 +261,6 @@ fun AtividadesScreen(
         )
     }
 
-    // Dialog: editar atividade
     editandoAtividade?.let { atividade ->
         TextoDialog(
             titulo = "Editar",
@@ -222,7 +274,6 @@ fun AtividadesScreen(
         )
     }
 
-    // Dialog: adicionar sub-atividade
     adicionandoFilhoA?.let { pai ->
         TextoDialog(
             titulo = "Sub-tarefa de: ${pai.texto.take(30)}",
@@ -237,7 +288,58 @@ fun AtividadesScreen(
     }
 }
 
-// ─── Quadrante Card ──────────────────────────────────────────────────────────
+// ─── Quadrante expandido (tela cheia) ────────────────────────────────────────
+
+@Composable
+private fun QuadranteListaExpandida(
+    itens: List<Atividade>,
+    subAtividades: Map<Long, List<Atividade>>,
+    cor: Color,
+    modifier: Modifier = Modifier,
+    onConcluir: (Atividade) -> Unit,
+    onDeletar: (Atividade) -> Unit,
+    onEditar: (Atividade) -> Unit,
+    onAdicionarFilho: (Atividade) -> Unit
+) {
+    if (itens.isEmpty()) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(cor)
+                .padding(32.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Nenhuma atividade ainda.",
+                color = Color(0xFF607D8B),
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
+    } else {
+        LazyColumn(
+            modifier = modifier
+                .fillMaxSize()
+                .background(cor)
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(itens, key = { it.id }) { atividade ->
+                val filhos = subAtividades[atividade.id] ?: emptyList()
+                AtividadeComFilhos(
+                    atividade = atividade,
+                    filhos = filhos,
+                    onConcluir = onConcluir,
+                    onDeletar = onDeletar,
+                    onEditar = onEditar,
+                    onAdicionarFilho = onAdicionarFilho
+                )
+            }
+        }
+    }
+}
+
+// ─── Quadrante Card (grade 2x2) ──────────────────────────────────────────────
 
 @Composable
 private fun QuadranteCard(
@@ -247,6 +349,7 @@ private fun QuadranteCard(
     subAtividades: Map<Long, List<Atividade>>,
     modifier: Modifier = Modifier,
     onAdicionar: () -> Unit,
+    onExpandir: () -> Unit,
     onConcluir: (Atividade) -> Unit,
     onDeletar: (Atividade) -> Unit,
     onEditar: (Atividade) -> Unit,
@@ -260,7 +363,9 @@ private fun QuadranteCard(
             .padding(8.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onExpandir() },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -268,7 +373,10 @@ private fun QuadranteCard(
                 text = titulo,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF37474F)
+                color = Color(0xFF37474F),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 4.dp)
             )
             IconButton(
                 onClick = onAdicionar,
@@ -363,14 +471,12 @@ private fun ConectorArvore(isUltimo: Boolean, modifier: Modifier = Modifier) {
         val midX = size.width * 0.35f
         val midY = size.height / 2f
 
-        // Linha vertical (de cima até o meio, ou até o fim se não é último)
         drawLine(
             color = lineColor,
             start = Offset(midX, 0f),
             end = Offset(midX, if (isUltimo) midY else size.height),
             strokeWidth = stroke
         )
-        // Linha horizontal (do meio para a direita)
         drawLine(
             color = lineColor,
             start = Offset(midX, midY),

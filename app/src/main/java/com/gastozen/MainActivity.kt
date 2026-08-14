@@ -66,64 +66,60 @@ class MainActivity : ComponentActivity() {
         val action = intent?.action ?: return
 
         when {
-            // text/plain com EXTRA_STREAM → arquivo compartilhado (CSV/extrato)
-            action == Intent.ACTION_SEND && intent.type == "text/plain"
-                    && intent.hasExtra(Intent.EXTRA_STREAM) -> {
-                @Suppress("DEPRECATION")
-                val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
-                PendingOFX.set(uri)
-                ofxPendente = true
-            }
-            // text/plain com EXTRA_TEXT → comprovante PIX (texto)
-            action == Intent.ACTION_SEND && intent.type == "text/plain" -> {
-                val texto = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
-                val recibo = PixReceiptParser.parse(texto) ?: return
-                PendingPix.set(recibo)
-                pixPendente = true
-            }
+            // Imagem → comprovante PIX
             action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true -> {
                 @Suppress("DEPRECATION")
                 val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
                 PendingComprovante.set(PendingComprovante.Content.Imagem(uri))
                 comprovantePendente = true
             }
+            // PDF → comprovante OCR
             action == Intent.ACTION_SEND && intent.type == "application/pdf" -> {
                 @Suppress("DEPRECATION")
                 val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
                 PendingComprovante.set(PendingComprovante.Content.Pdf(uri))
                 comprovantePendente = true
             }
-            action == Intent.ACTION_SEND && isExtratoMimeType(intent.type) -> {
+            // Arquivo com EXTRA_STREAM → verifica extensão .csv ou .ofx
+            action == Intent.ACTION_SEND && intent.hasExtra(Intent.EXTRA_STREAM) -> {
                 @Suppress("DEPRECATION")
                 val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
-                PendingOFX.set(uri)
-                ofxPendente = true
+                if (isArquivoExtrato(uri)) {
+                    PendingOFX.set(uri)
+                    ofxPendente = true
+                }
+                // extensão desconhecida → ignora silenciosamente
             }
-            action == Intent.ACTION_VIEW && isExtratoMimeType(intent.type) -> {
-                val uri = intent.data ?: return
-                PendingOFX.set(uri)
-                ofxPendente = true
+            // Texto puro (sem stream) → tenta PIX
+            action == Intent.ACTION_SEND && intent.type == "text/plain" -> {
+                val texto = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+                val recibo = PixReceiptParser.parse(texto) ?: return
+                PendingPix.set(recibo)
+                pixPendente = true
             }
-            // Abrir arquivo genérico — checa extensão .csv / .ofx no nome
-            action == Intent.ACTION_VIEW && isArquivoExtrato(intent.data) -> {
+            // Abrir arquivo diretamente (VIEW) → verifica extensão
+            action == Intent.ACTION_VIEW -> {
                 val uri = intent.data ?: return
-                PendingOFX.set(uri)
-                ofxPendente = true
+                if (isArquivoExtrato(uri)) {
+                    PendingOFX.set(uri)
+                    ofxPendente = true
+                }
             }
         }
     }
 
-    private fun isExtratoMimeType(type: String?) = type in setOf(
-        "application/x-ofx",
-        "application/ofx",
-        "text/csv",
-        "text/comma-separated-values",
-        "application/octet-stream"
-    )
-
-    private fun isArquivoExtrato(uri: android.net.Uri?): Boolean {
-        val nome = uri?.lastPathSegment?.lowercase() ?: return false
-        return nome.endsWith(".csv") || nome.endsWith(".ofx")
+    private fun isArquivoExtrato(uri: android.net.Uri): Boolean {
+        // Tenta pelo nome do arquivo via ContentResolver
+        val nome = try {
+            val cursor = contentResolver.query(uri, null, null, null, null)
+            cursor?.use {
+                val idx = it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (it.moveToFirst() && idx >= 0) it.getString(idx) else null
+            }
+        } catch (_: Exception) { null }
+            ?: uri.lastPathSegment   // fallback para o path
+            ?: return false
+        return nome.lowercase().let { it.endsWith(".csv") || it.endsWith(".ofx") }
     }
 }
 

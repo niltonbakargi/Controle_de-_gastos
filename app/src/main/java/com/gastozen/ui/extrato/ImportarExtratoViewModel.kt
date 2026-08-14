@@ -51,10 +51,7 @@ class ImportarExtratoViewModel(
                     _uiState.value = ExtratoUiState.Vazio
                     return@launch
                 }
-                val content = application.contentResolver
-                    .openInputStream(uri)
-                    ?.bufferedReader(Charsets.ISO_8859_1)
-                    ?.readText() ?: ""
+                val content = lerArquivo(uri)
 
                 val lista = parseExtrato(content)
                 if (lista.isEmpty()) {
@@ -108,6 +105,14 @@ class ImportarExtratoViewModel(
     }
 
     fun resetErro() { _uiState.value = ExtratoUiState.Pronto }
+
+    // ── Leitura de arquivo com detecção de encoding ───────────────────────────
+
+    private fun lerArquivo(uri: android.net.Uri): String {
+        val bytes = application.contentResolver.openInputStream(uri)?.readBytes() ?: return ""
+        val utf8 = String(bytes, Charsets.UTF_8)
+        return if (utf8.contains('\uFFFD')) String(bytes, Charsets.ISO_8859_1) else utf8
+    }
 
     // ── Detecta formato e parseia ─────────────────────────────────────────────
 

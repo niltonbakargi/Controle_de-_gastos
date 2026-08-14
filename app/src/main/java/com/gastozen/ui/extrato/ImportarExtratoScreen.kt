@@ -125,7 +125,7 @@ fun ImportarExtratoScreen(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            "Nenhuma transação encontrada no arquivo OFX.",
+                            "Nenhuma transação encontrada. Verifique se o arquivo é um extrato CSV ou OFX válido.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

@@ -1,5 +1,7 @@
 package com.gastozen
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -33,6 +35,7 @@ import com.gastozen.ui.comprovante.ReceberComprovanteScreen
 import com.gastozen.ui.comprovante.ReceberComprovanteViewModel
 import com.gastozen.ui.extrato.ImportarExtratoScreen
 import com.gastozen.ui.extrato.ImportarExtratoViewModel
+import com.gastozen.util.PendingOFX
 import com.gastozen.ui.despesasfixas.DespesasFixasScreen
 import com.gastozen.ui.despesasfixas.DespesasFixasViewModel
 import com.gastozen.ui.lancamento.ClassificarProdutosScreen
@@ -121,6 +124,14 @@ fun MainNavGraph(
 
         composable(Routes.DASHBOARD) {
             val vm: DashboardViewModel = viewModel(factory = factory)
+            val extratoLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                uri?.let {
+                    PendingOFX.set(it)
+                    navController.navigate(Routes.IMPORTAR_EXTRATO)
+                }
+            }
             DashboardScreen(
                 viewModel = vm,
                 onNovoLancamento = { navController.navigate(Routes.NOVO_LANCAMENTO) },
@@ -129,7 +140,8 @@ fun MainNavGraph(
                 onProdutosComprados = { navController.navigate(Routes.PRODUTOS_COMPRADOS) },
                 onCategoria = { catId, year, month ->
                     navController.navigate(Routes.gastosCategoria(catId, year, month))
-                }
+                },
+                onImportarExtrato = { extratoLauncher.launch(arrayOf("*/*")) }
             )
         }
 

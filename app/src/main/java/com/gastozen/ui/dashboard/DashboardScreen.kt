@@ -35,6 +35,7 @@ fun DashboardScreen(
     onQrCode: () -> Unit,
     onProdutosComprados: () -> Unit = {},
     onCategoria: (categoriaId: Long, year: Int, month: Int) -> Unit = { _, _, _ -> },
+    onImportarExtrato: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -46,6 +47,9 @@ fun DashboardScreen(
             TopAppBar(
                 title = { Text("GastoZen") },
                 actions = {
+                    IconButton(onClick = onImportarExtrato) {
+                        Icon(Icons.Default.FileDownload, contentDescription = "Importar extrato")
+                    }
                     IconButton(onClick = onProdutosComprados) {
                         Icon(Icons.Default.ShoppingCart, contentDescription = "Produtos Comprados")
                     }

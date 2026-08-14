@@ -18,6 +18,7 @@ import com.gastozen.ui.dashboard.GastosCategoriaViewModel
 import com.gastozen.ui.historico.HistoricoViewModel
 import com.gastozen.ui.cartoes.CartoesViewModel
 import com.gastozen.ui.cartoes.FaturaViewModel
+import com.gastozen.ui.categorizar.CategorizarPendentesViewModel
 import com.gastozen.ui.lancamento.ClassificarProdutosViewModel
 import com.gastozen.ui.lancamento.LancamentoViewModel
 import com.gastozen.ui.lancamento.QrCodeViewModel
@@ -95,6 +96,9 @@ class AppViewModelFactory(
 
             modelClass.isAssignableFrom(ImportarExtratoViewModel::class.java) ->
                 ImportarExtratoViewModel(application, lancamentoRepo) as T
+
+            modelClass.isAssignableFrom(CategorizarPendentesViewModel::class.java) ->
+                CategorizarPendentesViewModel(lancamentoRepo, categoriaRepo) as T
 
             else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
         }

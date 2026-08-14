@@ -33,6 +33,8 @@ import com.gastozen.ui.historico.HistoricoScreen
 import com.gastozen.ui.historico.HistoricoViewModel
 import com.gastozen.ui.comprovante.ReceberComprovanteScreen
 import com.gastozen.ui.comprovante.ReceberComprovanteViewModel
+import com.gastozen.ui.categorizar.CategorizarPendentesScreen
+import com.gastozen.ui.categorizar.CategorizarPendentesViewModel
 import com.gastozen.ui.extrato.ImportarExtratoScreen
 import com.gastozen.ui.extrato.ImportarExtratoViewModel
 import com.gastozen.util.PendingOFX
@@ -69,6 +71,7 @@ object Routes {
     const val CALENDARIO_ATIVIDADES  = "calendario_atividades"
     const val AVALIACAO_DIA          = "avaliacao_dia"
     const val GRAFICO_AVALIACAO      = "grafico_avaliacao"
+    const val CATEGORIZAR_PENDENTES  = "categorizar_pendentes"
 
     fun classificarProdutos(lancamentoId: Long) = "classificar_produtos/$lancamentoId"
     fun fatura(cartaoId: Long) = "fatura/$cartaoId"
@@ -266,7 +269,24 @@ fun MainNavGraph(
             val vm: ImportarExtratoViewModel = viewModel(factory = factory)
             ImportarExtratoScreen(
                 viewModel = vm,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onSucesso = {
+                    navController.navigate(Routes.CATEGORIZAR_PENDENTES) {
+                        popUpTo(Routes.IMPORTAR_EXTRATO) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(Routes.CATEGORIZAR_PENDENTES) {
+            val vm: CategorizarPendentesViewModel = viewModel(factory = factory)
+            CategorizarPendentesScreen(
+                viewModel = vm,
+                onConcluido = {
+                    navController.navigate(Routes.DASHBOARD) {
+                        popUpTo(Routes.DASHBOARD) { inclusive = true }
+                    }
+                }
             )
         }
 

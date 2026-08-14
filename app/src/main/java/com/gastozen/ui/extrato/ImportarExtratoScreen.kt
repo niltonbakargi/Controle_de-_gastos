@@ -30,7 +30,8 @@ private val FmtData = SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR"))
 @Composable
 fun ImportarExtratoScreen(
     viewModel: ImportarExtratoViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onSucesso: () -> Unit = onBack
 ) {
     val uiState    by viewModel.uiState.collectAsStateWithLifecycle()
     val transacoes by viewModel.transacoes.collectAsStateWithLifecycle()
@@ -38,7 +39,7 @@ fun ImportarExtratoScreen(
 
     LaunchedEffect(uiState) {
         when (uiState) {
-            is ExtratoUiState.Sucesso -> onBack()
+            is ExtratoUiState.Sucesso -> onSucesso()
             is ExtratoUiState.Erro -> {
                 snackbar.showSnackbar((uiState as ExtratoUiState.Erro).msg)
                 viewModel.resetErro()

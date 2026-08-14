@@ -48,6 +48,10 @@ class LancamentoRepository(private val dao: LancamentoDao) {
     suspend fun deleteAll() = dao.deleteAll()
     suspend fun getById(id: Long) = dao.getById(id)
     suspend fun getComDetalhesById(id: Long) = dao.getComDetalhesById(id)
+    suspend fun getPendentes() = dao.getPendentes()
+    fun countPendentes() = dao.countPendentes()
+    suspend fun updateCategorizacao(id: Long, categoriaId: Long?, status: String, obs: String) =
+        dao.updateCategorizacao(id, categoriaId, status, obs)
 }
 
 class ProdutoCompradoRepository(private val dao: ProdutoCompradoDao) {

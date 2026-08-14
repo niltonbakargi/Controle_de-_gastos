@@ -100,7 +100,10 @@ class ImportarExtratoViewModel(
                             valor        = t.valor,
                             data         = t.data,
                             tipo         = t.tipo,
-                            tipoPagamento = TipoPagamento.OUTROS
+                            tipoPagamento = TipoPagamento.OUTROS,
+                            // Débitos ficam pendentes de categorização; receitas já estão ok
+                            statusCategorizacao = if (t.tipo == com.gastozen.data.model.TipoLancamento.RECEITA)
+                                "CATEGORIZADO" else "PENDENTE"
                         )
                     }
                 )

@@ -76,7 +76,11 @@ data class Lancamento(
     val nfeCnpj: String? = null,    // CNPJ do emitente (NF-e)
     val cartaoId: Long? = null,     // qual cartão de crédito foi usado
     val faturaAno: Int? = null,     // ano da fatura que pertence esta compra
-    val faturaMes: Int? = null      // mês da fatura (1-12)
+    val faturaMes: Int? = null,     // mês da fatura (1-12)
+    // PENDENTE = importado, aguarda categorização
+    // CATEGORIZADO = revisado pelo usuário (tem categoriaId ou observação)
+    // DESCONHECIDO = usuário não sabe o que foi
+    val statusCategorizacao: String = "CATEGORIZADO"
 )
 
 // ── Produto Comprado ────────────────────────────────────────────────────────────

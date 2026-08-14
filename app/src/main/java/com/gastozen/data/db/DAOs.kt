@@ -177,6 +177,19 @@ interface LancamentoDao {
     @Query("SELECT * FROM lancamentos WHERE id = :id")
     suspend fun getById(id: Long): Lancamento?
 
+    @Query("SELECT * FROM lancamentos WHERE statusCategorizacao = 'PENDENTE' ORDER BY data DESC")
+    suspend fun getPendentes(): List<Lancamento>
+
+    @Query("SELECT COUNT(*) FROM lancamentos WHERE statusCategorizacao = 'PENDENTE'")
+    fun countPendentes(): Flow<Int>
+
+    @Query("""
+        UPDATE lancamentos
+        SET categoriaId = :categoriaId, statusCategorizacao = :status, observacao = :obs
+        WHERE id = :id
+    """)
+    suspend fun updateCategorizacao(id: Long, categoriaId: Long?, status: String, obs: String)
+
     @Query("""
         SELECT l.*, c.nome as contaNome, cat.nome as categoriaNome,
                cat.icone as categoriaIcone, cat.corHex as categoriaCorHex

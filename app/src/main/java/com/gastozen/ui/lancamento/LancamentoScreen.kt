@@ -191,18 +191,6 @@ fun LancamentoScreen(
                 maxLines = 3
             )
 
-            // Recorrente
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Repetir todo mês", style = MaterialTheme.typography.bodyMedium)
-                Switch(
-                    checked = form.recorrente,
-                    onCheckedChange = viewModel::updateRecorrente
-                )
-            }
-
             if (uiState is LancamentoUiState.Saving) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }

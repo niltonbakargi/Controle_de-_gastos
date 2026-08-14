@@ -12,7 +12,6 @@ import com.gastozen.ui.categorias.CategoriasViewModel
 import com.gastozen.ui.comprovante.ReceberComprovanteViewModel
 import com.gastozen.ui.despesasfixas.DespesasFixasViewModel
 import com.gastozen.ui.configuracoes.ConfiguracoesViewModel
-import com.gastozen.ui.configuracoes.RecorrentesViewModel
 import com.gastozen.ui.dashboard.DashboardViewModel
 import com.gastozen.ui.dashboard.GastosCategoriaViewModel
 import com.gastozen.ui.historico.HistoricoViewModel
@@ -22,7 +21,6 @@ import com.gastozen.ui.categorizar.CategorizarPendentesViewModel
 import com.gastozen.ui.lancamento.ClassificarProdutosViewModel
 import com.gastozen.ui.lancamento.LancamentoViewModel
 import com.gastozen.ui.lancamento.QrCodeViewModel
-import com.gastozen.ui.metas.MetasViewModel
 import com.gastozen.ui.produtos.ProdutosCompradosViewModel
 
 class AppViewModelFactory(
@@ -35,7 +33,6 @@ class AppViewModelFactory(
     private val lancamentoRepo by lazy { LancamentoRepository(db.lancamentoDao()) }
     private val produtoRepo    by lazy { ProdutoCompradoRepository(db.produtoCompradoDao()) }
     private val regraRepo      by lazy { RegraCategoriaRepository(db.regraCategoriaDao()) }
-    private val recorrenteRepo by lazy { RecorrenteRepository(db.recorrenteDao()) }
     private val despesaFixaRepo by lazy { DespesaFixaRepository(db.despesaFixaDao()) }
     private val pagamentoDespesaRepo by lazy { PagamentoDespesaFixaRepository(db.pagamentoDespesaFixaDao()) }
     private val cartaoRepo by lazy { CartaoCreditoRepository(db.cartaoCreditoDao()) }
@@ -54,7 +51,7 @@ class AppViewModelFactory(
                 DashboardViewModel(lancamentoRepo) as T
 
             modelClass.isAssignableFrom(LancamentoViewModel::class.java) ->
-                LancamentoViewModel(criarUseCase, contaRepo, categoriaRepo, recorrenteRepo, cartaoRepo) as T
+                LancamentoViewModel(criarUseCase, contaRepo, categoriaRepo, cartaoRepo) as T
 
             modelClass.isAssignableFrom(QrCodeViewModel::class.java) ->
                 QrCodeViewModel(categoriaRepo, regraRepo, produtoRepo, criarUseCase, regraUseCase, cartaoRepo) as T
@@ -62,17 +59,11 @@ class AppViewModelFactory(
             modelClass.isAssignableFrom(CategoriasViewModel::class.java) ->
                 CategoriasViewModel(categoriaRepo) as T
 
-            modelClass.isAssignableFrom(MetasViewModel::class.java) ->
-                MetasViewModel(categoriaRepo, lancamentoRepo) as T
-
             modelClass.isAssignableFrom(HistoricoViewModel::class.java) ->
                 HistoricoViewModel(lancamentoRepo) as T
 
             modelClass.isAssignableFrom(ConfiguracoesViewModel::class.java) ->
                 ConfiguracoesViewModel(lancamentoRepo) as T
-
-            modelClass.isAssignableFrom(RecorrentesViewModel::class.java) ->
-                RecorrentesViewModel(recorrenteRepo) as T
 
             modelClass.isAssignableFrom(ProdutosCompradosViewModel::class.java) ->
                 ProdutosCompradosViewModel(produtoRepo) as T

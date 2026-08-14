@@ -19,7 +19,6 @@ import kotlinx.coroutines.launch
         Lancamento::class,
         ProdutoComprado::class,
         RegraCategoria::class,
-        Recorrente::class,
         DespesaFixa::class,
         PagamentoDespesaFixa::class,
         CartaoCredito::class,
@@ -38,7 +37,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun lancamentoDao(): LancamentoDao
     abstract fun produtoCompradoDao(): ProdutoCompradoDao
     abstract fun regraCategoriaDao(): RegraCategoriaDao
-    abstract fun recorrenteDao(): RecorrenteDao
     abstract fun despesaFixaDao(): DespesaFixaDao
     abstract fun pagamentoDespesaFixaDao(): PagamentoDespesaFixaDao
     abstract fun cartaoCreditoDao(): CartaoCreditoDao

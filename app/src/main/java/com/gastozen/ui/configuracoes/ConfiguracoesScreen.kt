@@ -71,7 +71,6 @@ fun ConfiguracoesScreen(
     viewModel: ConfiguracoesViewModel,
     onBack: () -> Unit,
     onCategorias: () -> Unit,
-    onRecorrentes: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -130,13 +129,6 @@ fun ConfiguracoesScreen(
                 supportingContent = { Text("Criar, editar e excluir categorias") },
                 leadingContent = { Icon(Icons.Default.Category, null) },
                 modifier = Modifier.clickable { onCategorias() }
-            )
-
-            ListItem(
-                headlineContent = { Text("Lançamentos Recorrentes") },
-                supportingContent = { Text("Gerenciar pagamentos automáticos") },
-                leadingContent = { Icon(Icons.Default.Repeat, null) },
-                modifier = Modifier.clickable { onRecorrentes() }
             )
 
             HorizontalDivider()

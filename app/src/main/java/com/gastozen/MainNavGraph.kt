@@ -24,8 +24,6 @@ import com.gastozen.ui.categorias.CategoriasScreen
 import com.gastozen.ui.categorias.CategoriasViewModel
 import com.gastozen.ui.configuracoes.ConfiguracoesScreen
 import com.gastozen.ui.configuracoes.ConfiguracoesViewModel
-import com.gastozen.ui.configuracoes.RecorrentesScreen
-import com.gastozen.ui.configuracoes.RecorrentesViewModel
 import com.gastozen.ui.dashboard.DashboardScreen
 import com.gastozen.ui.dashboard.DashboardViewModel
 import com.gastozen.ui.dashboard.GastosCategoriaScreen
@@ -45,8 +43,6 @@ import com.gastozen.ui.lancamento.LancamentoScreen
 import com.gastozen.ui.lancamento.LancamentoViewModel
 import com.gastozen.ui.lancamento.QrCodeScreen
 import com.gastozen.ui.lancamento.QrCodeViewModel
-import com.gastozen.ui.metas.MetasScreen
-import com.gastozen.ui.metas.MetasViewModel
 import com.gastozen.ui.produtos.ProdutosCompradosScreen
 import com.gastozen.ui.produtos.ProdutosCompradosViewModel
 
@@ -55,10 +51,8 @@ object Routes {
     const val NOVO_LANCAMENTO        = "lancamento/novo"
     const val QR_CODE                = "lancamento/qrcode"
     const val CATEGORIAS             = "categorias"
-    const val METAS                  = "metas"
     const val HISTORICO              = "historico"
     const val CONFIGURACOES          = "configuracoes"
-    const val RECORRENTES            = "recorrentes"
     const val PRODUTOS_COMPRADOS     = "produtos_comprados"
     const val CLASSIFICAR_PRODUTOS   = "classificar_produtos/{lancamentoId}"
     const val GASTOS_CATEGORIA       = "gastos_categoria/{categoriaId}/{year}/{month}"
@@ -222,14 +216,6 @@ fun MainNavGraph(
             )
         }
 
-        composable(Routes.METAS) {
-            val vm: MetasViewModel = viewModel(factory = factory)
-            MetasScreen(
-                viewModel = vm,
-                onBack = { navController.popBackStack() }
-            )
-        }
-
         composable(Routes.HISTORICO) {
             val vm: HistoricoViewModel = viewModel(factory = factory)
             HistoricoScreen(
@@ -244,16 +230,7 @@ fun MainNavGraph(
             ConfiguracoesScreen(
                 viewModel = vm,
                 onBack = { navController.popBackStack() },
-                onCategorias = { navController.navigate(Routes.CATEGORIAS) },
-                onRecorrentes = { navController.navigate(Routes.RECORRENTES) }
-            )
-        }
-
-        composable(Routes.RECORRENTES) {
-            val vm: RecorrentesViewModel = viewModel(factory = factory)
-            RecorrentesScreen(
-                viewModel = vm,
-                onBack = { navController.popBackStack() }
+                onCategorias = { navController.navigate(Routes.CATEGORIAS) }
             )
         }
 

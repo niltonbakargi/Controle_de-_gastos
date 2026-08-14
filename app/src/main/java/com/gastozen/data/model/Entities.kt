@@ -219,36 +219,6 @@ data class RegraCategoria(
     val categoriaId: Long
 )
 
-// ── Recorrente ─────────────────────────────────────────────────────────────────
-@Entity(
-    tableName = "recorrentes",
-    foreignKeys = [
-        ForeignKey(
-            entity = Categoria::class,
-            parentColumns = ["id"],
-            childColumns = ["categoriaId"],
-            onDelete = ForeignKey.SET_NULL
-        ),
-        ForeignKey(
-            entity = Conta::class,
-            parentColumns = ["id"],
-            childColumns = ["contaId"],
-            onDelete = ForeignKey.SET_NULL
-        )
-    ],
-    indices = [Index("categoriaId"), Index("contaId")]
-)
-data class Recorrente(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val descricao: String,
-    val valor: Double,
-    val diaVencimento: Int = 1,
-    val categoriaId: Long? = null,
-    val contaId: Long? = null,
-    val ativo: Boolean = true,
-    val tipo: TipoLancamento = TipoLancamento.DEBITO
-)
-
 // ── Data classes para queries ──────────────────────────────────────────────────
 
 data class GastoPorCategoria(

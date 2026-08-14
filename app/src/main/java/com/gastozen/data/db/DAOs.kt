@@ -349,21 +349,3 @@ interface RegraCategoriaDao {
     suspend fun deleteByCategoriaId(categoriaId: Long)
 }
 
-// ── RecorrenteDao ──────────────────────────────────────────────────────────────
-@Dao
-interface RecorrenteDao {
-    @Query("SELECT * FROM recorrentes ORDER BY descricao ASC")
-    fun getAll(): Flow<List<Recorrente>>
-
-    @Query("SELECT * FROM recorrentes WHERE ativo = 1")
-    suspend fun getAtivos(): List<Recorrente>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(recorrente: Recorrente): Long
-
-    @Update
-    suspend fun update(recorrente: Recorrente)
-
-    @Delete
-    suspend fun delete(recorrente: Recorrente)
-}

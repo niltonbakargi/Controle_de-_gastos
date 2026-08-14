@@ -10,7 +10,6 @@ import com.gastozen.util.FaturaUtils
 import com.gastozen.util.PendingPix
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import java.util.Calendar
 
 sealed class LancamentoUiState {
     object Idle : LancamentoUiState()
@@ -31,25 +30,22 @@ data class LancamentoFormState(
     val fotoUri: Uri? = null,
     val totalParcelas: Int = 1,
     val dataVencimento: Long? = null,
-    val recorrente: Boolean = false,
-    val cartaoId: Long? = null    // NEW
+    val cartaoId: Long? = null
 )
 
 class LancamentoViewModel(
     private val criarUseCase: CriarLancamentoUseCase,
     private val contaRepo: ContaRepository,
     private val categoriaRepo: CategoriaRepository,
-    private val recorrenteRepo: RecorrenteRepository,
-    private val cartaoRepo: CartaoCreditoRepository    // NEW
+    private val cartaoRepo: CartaoCreditoRepository
 ) : ViewModel() {
 
     init {
-        // Preenche o formulário automaticamente se veio de um compartilhamento PIX
         PendingPix.consume()?.let { recibo ->
             _form.update { it.copy(
-                descricao    = recibo.descricao,
-                valor        = "%.2f".format(recibo.valor).replace(".", ","),
-                tipo         = recibo.tipo,
+                descricao     = recibo.descricao,
+                valor         = "%.2f".format(recibo.valor).replace(".", ","),
+                tipo          = recibo.tipo,
                 tipoPagamento = recibo.tipoPagamento
             )}
         }
@@ -81,7 +77,6 @@ class LancamentoViewModel(
     fun updateFoto(v: Uri?) = _form.update { it.copy(fotoUri = v) }
     fun updateParcelas(v: Int) = _form.update { it.copy(totalParcelas = v) }
     fun updateVencimento(v: Long?) = _form.update { it.copy(dataVencimento = v) }
-    fun updateRecorrente(v: Boolean) = _form.update { it.copy(recorrente = v) }
     fun updateCartao(v: Long?) = _form.update { it.copy(cartaoId = v) }
 
     fun salvar() {
@@ -99,7 +94,6 @@ class LancamentoViewModel(
 
             _uiState.value = LancamentoUiState.Saving
             try {
-                // Compute fatura if a credit card is selected
                 var faturaAno: Int? = null
                 var faturaMes: Int? = null
                 f.cartaoId?.let { cId ->
@@ -110,38 +104,22 @@ class LancamentoViewModel(
                     }
                 }
 
-                val lancamento = Lancamento(
-                    descricao = f.descricao,
-                    valor = valor,
-                    data = f.data,
-                    tipo = f.tipo,
+                criarUseCase.executar(Lancamento(
+                    descricao     = f.descricao,
+                    valor         = valor,
+                    data          = f.data,
+                    tipo          = f.tipo,
                     tipoPagamento = f.tipoPagamento,
-                    categoriaId = f.categoriaId,
-                    contaId = f.contaId,
-                    observacao = f.observacao,
-                    fotoPath = f.fotoUri?.toString(),
+                    categoriaId   = f.categoriaId,
+                    contaId       = f.contaId,
+                    observacao    = f.observacao,
+                    fotoPath      = f.fotoUri?.toString(),
                     totalParcelas = if (f.tipo == TipoLancamento.CREDITO) f.totalParcelas else 1,
                     dataVencimento = f.dataVencimento,
-                    recorrente = f.recorrente,
-                    cartaoId = f.cartaoId,
-                    faturaAno = faturaAno,
-                    faturaMes = faturaMes
-                )
-                criarUseCase.executar(lancamento)
-
-                if (f.recorrente) {
-                    recorrenteRepo.insert(
-                        Recorrente(
-                            descricao = f.descricao,
-                            valor = valor,
-                            diaVencimento = Calendar.getInstance().apply { timeInMillis = f.data }
-                                .get(Calendar.DAY_OF_MONTH),
-                            categoriaId = f.categoriaId,
-                            contaId = f.contaId,
-                            tipo = f.tipo
-                        )
-                    )
-                }
+                    cartaoId      = f.cartaoId,
+                    faturaAno     = faturaAno,
+                    faturaMes     = faturaMes
+                ))
 
                 _uiState.value = LancamentoUiState.Success
             } catch (e: Exception) {

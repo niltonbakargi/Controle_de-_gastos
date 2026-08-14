@@ -71,14 +71,6 @@ class RegraCategoriaRepository(private val dao: RegraCategoriaDao) {
     suspend fun delete(regra: RegraCategoria) = dao.delete(regra)
 }
 
-class RecorrenteRepository(private val dao: RecorrenteDao) {
-    fun getAll(): Flow<List<Recorrente>> = dao.getAll()
-    suspend fun getAtivos() = dao.getAtivos()
-    suspend fun insert(recorrente: Recorrente) = dao.insert(recorrente)
-    suspend fun update(recorrente: Recorrente) = dao.update(recorrente)
-    suspend fun delete(recorrente: Recorrente) = dao.delete(recorrente)
-}
-
 class DespesaFixaRepository(private val dao: DespesaFixaDao) {
     fun getAllAtivas(): Flow<List<DespesaFixa>> = dao.getAllAtivas()
     fun getAll(): Flow<List<DespesaFixa>> = dao.getAll()

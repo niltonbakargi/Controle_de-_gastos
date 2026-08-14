@@ -21,7 +21,6 @@ import com.gastozen.util.PendingComprovante
 import com.gastozen.util.PendingOFX
 import com.gastozen.util.PendingPix
 import com.gastozen.util.PixReceiptParser
-import com.gastozen.worker.RecorrenteWorker
 
 class MainActivity : ComponentActivity() {
 
@@ -38,7 +37,6 @@ class MainActivity : ComponentActivity() {
         val db = AppDatabase.getInstance(this)
         factory = AppViewModelFactory(db, application)
         NotificationHelper.createChannels(this)
-        RecorrenteWorker.schedule(this)
 
         handleIncomingIntent(intent)
 

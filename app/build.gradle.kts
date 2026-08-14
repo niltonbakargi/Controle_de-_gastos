@@ -115,9 +115,6 @@ dependencies {
     // Charts
     implementation(libs.vico.compose.m3)
 
-    // WorkManager
-    implementation(libs.androidx.work.runtime.ktx)
-
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
 

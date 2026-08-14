@@ -31,6 +31,8 @@ import com.gastozen.ui.historico.HistoricoScreen
 import com.gastozen.ui.historico.HistoricoViewModel
 import com.gastozen.ui.comprovante.ReceberComprovanteScreen
 import com.gastozen.ui.comprovante.ReceberComprovanteViewModel
+import com.gastozen.ui.extrato.ImportarExtratoScreen
+import com.gastozen.ui.extrato.ImportarExtratoViewModel
 import com.gastozen.ui.despesasfixas.DespesasFixasScreen
 import com.gastozen.ui.despesasfixas.DespesasFixasViewModel
 import com.gastozen.ui.lancamento.ClassificarProdutosScreen
@@ -56,6 +58,7 @@ object Routes {
     const val CLASSIFICAR_PRODUTOS   = "classificar_produtos/{lancamentoId}"
     const val GASTOS_CATEGORIA       = "gastos_categoria/{categoriaId}/{year}/{month}"
     const val RECEBER_COMPROVANTE    = "receber_comprovante"
+    const val IMPORTAR_EXTRATO       = "importar_extrato"
     const val DESPESAS_FIXAS         = "despesas_fixas"
     const val CARTOES                = "cartoes"
     const val FATURA                 = "fatura/{cartaoId}"
@@ -242,6 +245,14 @@ fun MainNavGraph(
         composable(Routes.RECEBER_COMPROVANTE) {
             val vm: ReceberComprovanteViewModel = viewModel(factory = factory)
             ReceberComprovanteScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Routes.IMPORTAR_EXTRATO) {
+            val vm: ImportarExtratoViewModel = viewModel(factory = factory)
+            ImportarExtratoScreen(
                 viewModel = vm,
                 onBack = { navController.popBackStack() }
             )

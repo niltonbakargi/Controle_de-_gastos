@@ -7,6 +7,7 @@ import com.gastozen.data.db.AppDatabase
 import com.gastozen.data.repository.*
 import com.gastozen.domain.usecase.*
 import com.gastozen.ui.atividades.AtividadesViewModel
+import com.gastozen.ui.extrato.ImportarExtratoViewModel
 import com.gastozen.ui.categorias.CategoriasViewModel
 import com.gastozen.ui.comprovante.ReceberComprovanteViewModel
 import com.gastozen.ui.despesasfixas.DespesasFixasViewModel
@@ -91,6 +92,9 @@ class AppViewModelFactory(
 
             modelClass.isAssignableFrom(AtividadesViewModel::class.java) ->
                 AtividadesViewModel(atividadeRepo, avaliacaoRepo, despesaFixaRepo, pagamentoDespesaRepo) as T
+
+            modelClass.isAssignableFrom(ImportarExtratoViewModel::class.java) ->
+                ImportarExtratoViewModel(application, lancamentoRepo) as T
 
             else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
         }

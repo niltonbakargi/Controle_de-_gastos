@@ -18,6 +18,7 @@ import com.gastozen.ui.AppViewModelFactory
 import com.gastozen.ui.theme.GastoZenTheme
 import com.gastozen.util.NotificationHelper
 import com.gastozen.util.PendingComprovante
+import com.gastozen.util.PendingOFX
 import com.gastozen.util.PendingPix
 import com.gastozen.util.PixReceiptParser
 import com.gastozen.worker.RecorrenteWorker
@@ -29,6 +30,7 @@ class MainActivity : ComponentActivity() {
     // Flags observáveis pelo Compose — garantem recomposição via onNewIntent também
     private var pixPendente by mutableStateOf(false)
     private var comprovantePendente by mutableStateOf(false)
+    private var ofxPendente by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,7 +49,9 @@ class MainActivity : ComponentActivity() {
                     pixPendente = pixPendente,
                     onPixHandled = { pixPendente = false },
                     comprovantePendente = comprovantePendente,
-                    onComprovanteHandled = { comprovantePendente = false }
+                    onComprovanteHandled = { comprovantePendente = false },
+                    ofxPendente = ofxPendente,
+                    onOfxHandled = { ofxPendente = false }
                 )
             }
         }
@@ -59,29 +63,43 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_SEND) return
+        val action = intent?.action ?: return
 
         when {
-            intent.type == "text/plain" -> {
+            action == Intent.ACTION_SEND && intent.type == "text/plain" -> {
                 val texto = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
                 val recibo = PixReceiptParser.parse(texto) ?: return
                 PendingPix.set(recibo)
                 pixPendente = true
             }
-            intent.type?.startsWith("image/") == true -> {
+            action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true -> {
                 @Suppress("DEPRECATION")
                 val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
                 PendingComprovante.set(PendingComprovante.Content.Imagem(uri))
                 comprovantePendente = true
             }
-            intent.type == "application/pdf" -> {
+            action == Intent.ACTION_SEND && intent.type == "application/pdf" -> {
                 @Suppress("DEPRECATION")
                 val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
                 PendingComprovante.set(PendingComprovante.Content.Pdf(uri))
                 comprovantePendente = true
             }
+            action == Intent.ACTION_SEND && isOfxMimeType(intent.type) -> {
+                @Suppress("DEPRECATION")
+                val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
+                PendingOFX.set(uri)
+                ofxPendente = true
+            }
+            action == Intent.ACTION_VIEW && isOfxMimeType(intent.type) -> {
+                val uri = intent.data ?: return
+                PendingOFX.set(uri)
+                ofxPendente = true
+            }
         }
     }
+
+    private fun isOfxMimeType(type: String?) =
+        type == "application/x-ofx" || type == "application/ofx"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,7 +109,9 @@ fun GastoZenApp(
     pixPendente: Boolean,
     onPixHandled: () -> Unit,
     comprovantePendente: Boolean,
-    onComprovanteHandled: () -> Unit
+    onComprovanteHandled: () -> Unit,
+    ofxPendente: Boolean,
+    onOfxHandled: () -> Unit
 ) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
@@ -120,6 +140,14 @@ fun GastoZenApp(
         if (comprovantePendente) {
             navController.navigate(Routes.RECEBER_COMPROVANTE)
             onComprovanteHandled()
+        }
+    }
+
+    // Navega para importação de extrato OFX
+    LaunchedEffect(ofxPendente) {
+        if (ofxPendente) {
+            navController.navigate(Routes.IMPORTAR_EXTRATO)
+            onOfxHandled()
         }
     }
 

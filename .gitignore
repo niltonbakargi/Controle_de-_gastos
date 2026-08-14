@@ -10,3 +10,5 @@ app/build
 .externalNativeBuild
 .cxx
 gradle.properties
+keystore.properties
+app/gastozen.jks

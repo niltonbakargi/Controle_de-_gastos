@@ -46,6 +46,19 @@ android {
                 "proguard-rules.pro"
             )
         }
+        // Desabilita debug para não gerar APK paralelo
+        debug {
+            isDebuggable = false
+        }
+    }
+
+    applicationVariants.all {
+        if (buildType.name == "release") {
+            outputs.all {
+                val out = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
+                out.outputFileName = "GastoZen.apk"
+            }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -124,4 +137,12 @@ dependencies {
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+}
+
+// ─── Task principal: gera e copia o APK para a raiz do projeto ───────────────
+tasks.register<Copy>("buildApk") {
+    dependsOn("assembleRelease")
+    from(layout.buildDirectory.dir("outputs/apk/release"))
+    include("GastoZen.apk")
+    into(rootProject.file("apk"))
 }

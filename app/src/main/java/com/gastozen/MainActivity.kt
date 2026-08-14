@@ -66,6 +66,15 @@ class MainActivity : ComponentActivity() {
         val action = intent?.action ?: return
 
         when {
+            // text/plain com EXTRA_STREAM → arquivo compartilhado (CSV/extrato)
+            action == Intent.ACTION_SEND && intent.type == "text/plain"
+                    && intent.hasExtra(Intent.EXTRA_STREAM) -> {
+                @Suppress("DEPRECATION")
+                val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
+                PendingOFX.set(uri)
+                ofxPendente = true
+            }
+            // text/plain com EXTRA_TEXT → comprovante PIX (texto)
             action == Intent.ACTION_SEND && intent.type == "text/plain" -> {
                 val texto = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
                 val recibo = PixReceiptParser.parse(texto) ?: return
@@ -95,6 +104,12 @@ class MainActivity : ComponentActivity() {
                 PendingOFX.set(uri)
                 ofxPendente = true
             }
+            // Abrir arquivo genérico — checa extensão .csv / .ofx no nome
+            action == Intent.ACTION_VIEW && isArquivoExtrato(intent.data) -> {
+                val uri = intent.data ?: return
+                PendingOFX.set(uri)
+                ofxPendente = true
+            }
         }
     }
 
@@ -102,8 +117,14 @@ class MainActivity : ComponentActivity() {
         "application/x-ofx",
         "application/ofx",
         "text/csv",
-        "text/comma-separated-values"
+        "text/comma-separated-values",
+        "application/octet-stream"
     )
+
+    private fun isArquivoExtrato(uri: android.net.Uri?): Boolean {
+        val nome = uri?.lastPathSegment?.lowercase() ?: return false
+        return nome.endsWith(".csv") || nome.endsWith(".ofx")
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

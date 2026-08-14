@@ -95,7 +95,7 @@ fun ImportarExtratoScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         CircularProgressIndicator()
-                        Text("Lendo extrato OFX…", style = MaterialTheme.typography.bodyMedium)
+                        Text("Lendo arquivo…", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }

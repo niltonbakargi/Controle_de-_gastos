@@ -28,15 +28,36 @@ object OcrHelper {
 
     /** Renderiza a primeira página de um PDF e extrai o texto via OCR. */
     suspend fun fromPdf(context: Context, uri: Uri): String {
-        val bitmap = renderPdfFirstPage(context, uri) ?: return ""
+        val bitmap = renderPdfPage(context, uri, 0) ?: return ""
         return fromBitmap(bitmap)
     }
 
-    private fun renderPdfFirstPage(context: Context, uri: Uri): Bitmap? {
+    /** Renderiza TODAS as páginas do PDF e concatena o texto extraído via OCR. */
+    suspend fun fromPdfAllPages(context: Context, uri: Uri): String {
+        return try {
+            val fd = context.contentResolver.openFileDescriptor(uri, "r") ?: return ""
+            val renderer = PdfRenderer(fd)
+            val pageCount = renderer.pageCount
+            renderer.close()
+            fd.close()
+
+            val texts = mutableListOf<String>()
+            for (i in 0 until pageCount) {
+                val bmp = renderPdfPage(context, uri, i) ?: continue
+                texts.add(fromBitmap(bmp))
+            }
+            texts.joinToString("\n")
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    private fun renderPdfPage(context: Context, uri: Uri, pageIndex: Int): Bitmap? {
         return try {
             val fd = context.contentResolver.openFileDescriptor(uri, "r") ?: return null
             val renderer = PdfRenderer(fd)
-            val page = renderer.openPage(0)
+            if (pageIndex >= renderer.pageCount) { renderer.close(); fd.close(); return null }
+            val page = renderer.openPage(pageIndex)
             // Renderiza em 2× para melhor precisão de OCR
             val bmp = Bitmap.createBitmap(
                 page.width * 2, page.height * 2, Bitmap.Config.ARGB_8888

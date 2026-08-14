@@ -7,7 +7,9 @@ import com.gastozen.data.model.Lancamento
 import com.gastozen.data.model.TipoPagamento
 import com.gastozen.data.repository.LancamentoRepository
 import com.gastozen.util.CSVExtratoParser
+import com.gastozen.util.FaturaPdfParser
 import com.gastozen.util.OFXParser
+import com.gastozen.util.PdfTextExtractor
 import com.gastozen.util.PendingOFX
 import com.gastozen.util.TransacaoOFX
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,9 +53,14 @@ class ImportarExtratoViewModel(
                     _uiState.value = ExtratoUiState.Vazio
                     return@launch
                 }
-                val content = lerArquivo(uri)
 
-                val lista = parseExtrato(content)
+                val lista = if (isPdf(uri)) {
+                    val pdfText = PdfTextExtractor.extract(application, uri)
+                    FaturaPdfParser.parse(pdfText)
+                } else {
+                    val content = lerArquivo(uri)
+                    parseExtrato(content)
+                }
                 if (lista.isEmpty()) {
                     _uiState.value = ExtratoUiState.Vazio
                 } else {
@@ -105,6 +112,21 @@ class ImportarExtratoViewModel(
     }
 
     fun resetErro() { _uiState.value = ExtratoUiState.Pronto }
+
+    // ── Detecção de PDF ───────────────────────────────────────────────────────
+
+    private fun isPdf(uri: android.net.Uri): Boolean {
+        val mime = application.contentResolver.getType(uri)
+        if (mime == "application/pdf") return true
+        val name = try {
+            val cursor = application.contentResolver.query(uri, null, null, null, null)
+            cursor?.use {
+                val idx = it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (it.moveToFirst() && idx >= 0) it.getString(idx) else null
+            }
+        } catch (_: Exception) { null } ?: uri.lastPathSegment ?: ""
+        return name.lowercase().endsWith(".pdf")
+    }
 
     // ── Leitura de arquivo com detecção de encoding ───────────────────────────
 

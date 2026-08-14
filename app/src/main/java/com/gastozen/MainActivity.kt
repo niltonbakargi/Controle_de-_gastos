@@ -73,12 +73,12 @@ class MainActivity : ComponentActivity() {
                 PendingComprovante.set(PendingComprovante.Content.Imagem(uri))
                 comprovantePendente = true
             }
-            // PDF → comprovante OCR
+            // PDF → fatura de cartão (importar lançamentos)
             action == Intent.ACTION_SEND && intent.type == "application/pdf" -> {
                 @Suppress("DEPRECATION")
                 val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
-                PendingComprovante.set(PendingComprovante.Content.Pdf(uri))
-                comprovantePendente = true
+                PendingOFX.set(uri)
+                ofxPendente = true
             }
             // Arquivo com EXTRA_STREAM → verifica extensão .csv ou .ofx
             action == Intent.ACTION_SEND && intent.hasExtra(Intent.EXTRA_STREAM) -> {

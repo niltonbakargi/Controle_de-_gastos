@@ -4,9 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gastozen.data.model.Atividade
 import com.gastozen.data.model.AvaliacaoDia
+import com.gastozen.data.model.DespesaFixa
 import com.gastozen.data.model.QuadranteAtividade
 import com.gastozen.data.repository.AtividadeRepository
 import com.gastozen.data.repository.AvaliacaoDiaRepository
+import com.gastozen.data.repository.DespesaFixaRepository
+import com.gastozen.data.repository.PagamentoDespesaFixaRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -17,7 +20,9 @@ private val ISO = DateTimeFormatter.ISO_LOCAL_DATE
 
 class AtividadesViewModel(
     private val atividadeRepo: AtividadeRepository,
-    private val avaliacaoRepo: AvaliacaoDiaRepository
+    private val avaliacaoRepo: AvaliacaoDiaRepository,
+    private val despesaFixaRepo: DespesaFixaRepository,
+    private val pagamentoDespesaFixaRepo: PagamentoDespesaFixaRepository
 ) : ViewModel() {
 
     private val hoje get() = LocalDate.now().format(ISO)
@@ -48,6 +53,15 @@ class AtividadesViewModel(
         .observarTodosFilhos()
         .map { filhos -> filhos.groupBy { it.parentId ?: 0L } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val contasVencendoHoje: StateFlow<List<DespesaFixa>> = combine(
+        despesaFixaRepo.getAllAtivas(),
+        pagamentoDespesaFixaRepo.getDoMes(LocalDate.now().monthValue, LocalDate.now().year)
+    ) { ativas, pagamentos ->
+        val diaHoje = LocalDate.now().dayOfMonth
+        val pagas = pagamentos.map { it.despesaFixaId }.toSet()
+        ativas.filter { it.diaVencimento == diaHoje && it.id !in pagas }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // ── Avaliacao ──────────────────────────────────────────────────────────────
 

@@ -90,7 +90,7 @@ class AppViewModelFactory(
                 CartoesViewModel(cartaoRepo, lancamentoRepo, pagamentoFaturaRepo) as T
 
             modelClass.isAssignableFrom(AtividadesViewModel::class.java) ->
-                AtividadesViewModel(atividadeRepo, avaliacaoRepo) as T
+                AtividadesViewModel(atividadeRepo, avaliacaoRepo, despesaFixaRepo, pagamentoDespesaRepo) as T
 
             else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
         }

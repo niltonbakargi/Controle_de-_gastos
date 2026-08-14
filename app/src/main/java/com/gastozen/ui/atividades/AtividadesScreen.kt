@@ -18,10 +18,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gastozen.data.model.Atividade
+import com.gastozen.data.model.DespesaFixa
 import com.gastozen.data.model.QuadranteAtividade
 
 private val CorProjetos    = Color(0xFFE3F2FD)
@@ -38,16 +38,17 @@ fun AtividadesScreen(
     onGastos: () -> Unit,
     onGraficoAvaliacao: () -> Unit
 ) {
-    val projetos    by viewModel.projetos.collectAsState()
-    val paraHoje    by viewModel.paraHoje.collectAsState()
-    val fantasmas   by viewModel.fantasmas.collectAsState()
-    val importantes by viewModel.importantes.collectAsState()
+    val projetos      by viewModel.projetos.collectAsState()
+    val paraHoje      by viewModel.paraHoje.collectAsState()
+    val fantasmas     by viewModel.fantasmas.collectAsState()
+    val importantes   by viewModel.importantes.collectAsState()
     val subAtividades by viewModel.subAtividades.collectAsState()
+    val contasHoje    by viewModel.contasVencendoHoje.collectAsState()
 
-    var dialogQuadrante by remember { mutableStateOf<QuadranteAtividade?>(null) }
-    var dialogParaAmanha by remember { mutableStateOf(false) }
-    var editandoAtividade by remember { mutableStateOf<Atividade?>(null) }
-    var adicionandoFilhoA by remember { mutableStateOf<Atividade?>(null) }
+    var dialogQuadrante    by remember { mutableStateOf<QuadranteAtividade?>(null) }
+    var dialogParaAmanha   by remember { mutableStateOf(false) }
+    var editandoAtividade  by remember { mutableStateOf<Atividade?>(null) }
+    var adicionandoFilhoA  by remember { mutableStateOf<Atividade?>(null) }
     var quadranteExpandido by remember { mutableStateOf<QuadranteAtividade?>(null) }
 
     if (quadranteExpandido != null) {
@@ -87,6 +88,7 @@ fun AtividadesScreen(
             QuadranteListaExpandida(
                 itens = itens,
                 subAtividades = subAtividades,
+                contasHoje = if (q == QuadranteAtividade.PARA_HOJE) contasHoje else emptyList(),
                 cor = cor,
                 modifier = Modifier.padding(padding),
                 onConcluir = { viewModel.concluir(it) },
@@ -190,6 +192,7 @@ fun AtividadesScreen(
                         itens = paraHoje,
                         cor = CorParaHoje,
                         subAtividades = subAtividades,
+                        contasHoje = contasHoje,
                         modifier = Modifier.weight(1f),
                         onAdicionar = { dialogQuadrante = QuadranteAtividade.PARA_HOJE },
                         onExpandir  = { quadranteExpandido = QuadranteAtividade.PARA_HOJE },
@@ -236,7 +239,7 @@ fun AtividadesScreen(
         }
     }
 
-    // ── Dialogs (funcionam nos dois modos) ────────────────────────────────────
+    // ── Dialogs ────────────────────────────────────────────────────────────────
 
     dialogQuadrante?.let { quadrante ->
         TextoDialog(
@@ -294,6 +297,7 @@ fun AtividadesScreen(
 private fun QuadranteListaExpandida(
     itens: List<Atividade>,
     subAtividades: Map<Long, List<Atividade>>,
+    contasHoje: List<DespesaFixa> = emptyList(),
     cor: Color,
     modifier: Modifier = Modifier,
     onConcluir: (Atividade) -> Unit,
@@ -301,34 +305,40 @@ private fun QuadranteListaExpandida(
     onEditar: (Atividade) -> Unit,
     onAdicionarFilho: (Atividade) -> Unit
 ) {
-    if (itens.isEmpty()) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(cor)
-                .padding(32.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Nenhuma atividade ainda.",
-                color = Color(0xFF607D8B),
-                style = MaterialTheme.typography.bodyLarge
-            )
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(cor)
+            .padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (contasHoje.isNotEmpty()) {
+            item { ContasHojeSecao(contas = contasHoje) }
         }
-    } else {
-        LazyColumn(
-            modifier = modifier
-                .fillMaxSize()
-                .background(cor)
-                .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+
+        if (itens.isEmpty() && contasHoje.isEmpty()) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillParentMaxSize()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Nenhuma atividade ainda.",
+                        color = Color(0xFF607D8B),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
+            }
+        } else {
             items(itens, key = { it.id }) { atividade ->
                 val filhos = subAtividades[atividade.id] ?: emptyList()
                 AtividadeComFilhos(
                     atividade = atividade,
                     filhos = filhos,
+                    subAtividades = subAtividades,
                     onConcluir = onConcluir,
                     onDeletar = onDeletar,
                     onEditar = onEditar,
@@ -347,6 +357,7 @@ private fun QuadranteCard(
     itens: List<Atividade>,
     cor: Color,
     subAtividades: Map<Long, List<Atividade>>,
+    contasHoje: List<DespesaFixa> = emptyList(),
     modifier: Modifier = Modifier,
     onAdicionar: () -> Unit,
     onExpandir: () -> Unit,
@@ -400,11 +411,15 @@ private fun QuadranteCard(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            if (contasHoje.isNotEmpty()) {
+                item { ContasHojeSecao(contas = contasHoje) }
+            }
             items(itens, key = { it.id }) { atividade ->
                 val filhos = subAtividades[atividade.id] ?: emptyList()
                 AtividadeComFilhos(
                     atividade = atividade,
                     filhos = filhos,
+                    subAtividades = subAtividades,
                     onConcluir = onConcluir,
                     onDeletar = onDeletar,
                     onEditar = onEditar,
@@ -415,12 +430,64 @@ private fun QuadranteCard(
     }
 }
 
-// ─── Item pai + filhos inline ─────────────────────────────────────────────────
+// ─── Seção de contas vencendo hoje ───────────────────────────────────────────
+
+@Composable
+private fun ContasHojeSecao(contas: List<DespesaFixa>) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = "Contas hoje",
+            style = MaterialTheme.typography.labelSmall,
+            color = Color(0xFF795548),
+            modifier = Modifier.padding(start = 2.dp, bottom = 1.dp)
+        )
+        contas.forEach { conta ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color(0xFFFF8F00).copy(alpha = 0.15f))
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.Receipt,
+                    contentDescription = null,
+                    modifier = Modifier.size(9.dp),
+                    tint = Color(0xFF795548)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = conta.nome,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                    color = Color(0xFF4E342E),
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "R$ ${"%.2f".format(conta.valor).replace('.', ',')}",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = Color(0xFF795548)
+                )
+            }
+        }
+        HorizontalDivider(
+            color = Color(0xFF795548).copy(alpha = 0.2f),
+            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+        )
+    }
+}
+
+// ─── Item pai + filhos + netos inline ────────────────────────────────────────
 
 @Composable
 private fun AtividadeComFilhos(
     atividade: Atividade,
     filhos: List<Atividade>,
+    subAtividades: Map<Long, List<Atividade>>,
     onConcluir: (Atividade) -> Unit,
     onDeletar: (Atividade) -> Unit,
     onEditar: (Atividade) -> Unit,
@@ -437,25 +504,52 @@ private fun AtividadeComFilhos(
         )
 
         filhos.forEachIndexed { index, filho ->
-            val isUltimo = index == filhos.size - 1
+            val isUltimoFilho = index == filhos.size - 1
+            val netos = subAtividades[filho.id] ?: emptyList()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
                 ConectorArvore(
-                    isUltimo = isUltimo,
+                    isUltimo = isUltimoFilho,
                     modifier = Modifier
                         .width(16.dp)
                         .height(28.dp)
                 )
-                SubAtividadeItem(
-                    atividade = filho,
-                    onConcluir = { onConcluir(filho) },
-                    onDeletar = { onDeletar(filho) },
-                    modifier = Modifier.weight(1f)
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    SubAtividadeItem(
+                        atividade = filho,
+                        temFilhos = netos.isNotEmpty(),
+                        onConcluir = { onConcluir(filho) },
+                        onDeletar = { onDeletar(filho) },
+                        onAdicionarFilho = { onAdicionarFilho(filho) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    netos.forEachIndexed { ni, neto ->
+                        val isUltimoNeto = ni == netos.size - 1
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ConectorArvore(
+                                isUltimo = isUltimoNeto,
+                                modifier = Modifier
+                                    .width(14.dp)
+                                    .height(24.dp)
+                            )
+                            SubSubAtividadeItem(
+                                atividade = neto,
+                                onConcluir = { onConcluir(neto) },
+                                onDeletar = { onDeletar(neto) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -486,7 +580,7 @@ private fun ConectorArvore(isUltimo: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-// ─── Item raiz ───────────────────────────────────────────────────────────────
+// ─── Item raiz (nível 0) ──────────────────────────────────────────────────────
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -563,14 +657,16 @@ private fun AtividadeItem(
     }
 }
 
-// ─── Sub-item (filho) ─────────────────────────────────────────────────────────
+// ─── Sub-item nível 1 ─────────────────────────────────────────────────────────
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun SubAtividadeItem(
     atividade: Atividade,
+    temFilhos: Boolean = false,
     onConcluir: () -> Unit,
     onDeletar: () -> Unit,
+    onAdicionarFilho: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var menuAberto by remember { mutableStateOf(false) }
@@ -588,17 +684,86 @@ private fun SubAtividadeItem(
                 .padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.Default.ArrowForward,
-                contentDescription = null,
-                modifier = Modifier.size(9.dp),
-                tint = Color(0xFF607D8B).copy(alpha = 0.7f)
-            )
+            if (temFilhos) {
+                Icon(
+                    Icons.Default.AccountTree,
+                    contentDescription = null,
+                    modifier = Modifier.size(8.dp),
+                    tint = Color(0xFF607D8B).copy(alpha = 0.6f)
+                )
+            } else {
+                Icon(
+                    Icons.Default.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(9.dp),
+                    tint = Color(0xFF607D8B).copy(alpha = 0.7f)
+                )
+            }
             Spacer(Modifier.width(3.dp))
             Text(
                 text = atividade.texto,
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
                 color = Color(0xFF37474F),
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        DropdownMenu(expanded = menuAberto, onDismissRequest = { menuAberto = false }) {
+            DropdownMenuItem(
+                text = { Text("Adicionar sub-tarefa") },
+                leadingIcon = { Icon(Icons.Default.SubdirectoryArrowRight, null) },
+                onClick = { menuAberto = false; onAdicionarFilho() }
+            )
+            DropdownMenuItem(
+                text = { Text("Concluir") },
+                leadingIcon = { Icon(Icons.Default.Check, null) },
+                onClick = { menuAberto = false; onConcluir() }
+            )
+            DropdownMenuItem(
+                text = { Text("Excluir") },
+                leadingIcon = { Icon(Icons.Default.Delete, null) },
+                onClick = { menuAberto = false; onDeletar() }
+            )
+        }
+    }
+}
+
+// ─── Sub-item nível 2 ─────────────────────────────────────────────────────────
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun SubSubAtividadeItem(
+    atividade: Atividade,
+    onConcluir: () -> Unit,
+    onDeletar: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var menuAberto by remember { mutableStateOf(false) }
+
+    Box(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(3.dp))
+                .background(Color.White.copy(alpha = 0.3f))
+                .combinedClickable(
+                    onClick = { menuAberto = true },
+                    onLongClick = { onConcluir() }
+                )
+                .padding(horizontal = 5.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.ChevronRight,
+                contentDescription = null,
+                modifier = Modifier.size(8.dp),
+                tint = Color(0xFF607D8B).copy(alpha = 0.5f)
+            )
+            Spacer(Modifier.width(2.dp))
+            Text(
+                text = atividade.texto,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp),
+                color = Color(0xFF546E7A),
                 modifier = Modifier.weight(1f)
             )
         }

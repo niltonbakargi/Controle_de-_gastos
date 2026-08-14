@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.gastozen.data.model.Lancamento
 import com.gastozen.data.model.TipoPagamento
 import com.gastozen.data.repository.LancamentoRepository
+import com.gastozen.util.CSVExtratoParser
 import com.gastozen.util.OFXParser
 import com.gastozen.util.PendingOFX
 import com.gastozen.util.TransacaoOFX
@@ -55,7 +56,7 @@ class ImportarExtratoViewModel(
                     ?.bufferedReader(Charsets.ISO_8859_1)
                     ?.readText() ?: ""
 
-                val lista = OFXParser.parse(content)
+                val lista = parseExtrato(content)
                 if (lista.isEmpty()) {
                     _uiState.value = ExtratoUiState.Vazio
                 } else {
@@ -107,4 +108,14 @@ class ImportarExtratoViewModel(
     }
 
     fun resetErro() { _uiState.value = ExtratoUiState.Pronto }
+
+    // ── Detecta formato e parseia ─────────────────────────────────────────────
+
+    private fun parseExtrato(content: String): List<TransacaoOFX> {
+        val trimmed = content.trimStart()
+        val isOfx = trimmed.startsWith("OFXHEADER") ||
+                trimmed.startsWith("<OFX") ||
+                trimmed.startsWith("<?OFX")
+        return if (isOfx) OFXParser.parse(content) else CSVExtratoParser.parse(content)
+    }
 }

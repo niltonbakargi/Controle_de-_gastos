@@ -52,6 +52,23 @@
                 <data android:mimeType="application/pdf" />
             </intent-filter>
 
+            <!-- Receber extrato CSV (Bradesco, BB, etc.) -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/csv" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/comma-separated-values" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="text/csv" />
+            </intent-filter>
+
             <!-- Receber extrato OFX (Bradesco, BB, etc.) via compartilhar ou abrir arquivo -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

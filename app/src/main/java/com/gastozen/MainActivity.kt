@@ -84,13 +84,13 @@ class MainActivity : ComponentActivity() {
                 PendingComprovante.set(PendingComprovante.Content.Pdf(uri))
                 comprovantePendente = true
             }
-            action == Intent.ACTION_SEND && isOfxMimeType(intent.type) -> {
+            action == Intent.ACTION_SEND && isExtratoMimeType(intent.type) -> {
                 @Suppress("DEPRECATION")
                 val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
                 PendingOFX.set(uri)
                 ofxPendente = true
             }
-            action == Intent.ACTION_VIEW && isOfxMimeType(intent.type) -> {
+            action == Intent.ACTION_VIEW && isExtratoMimeType(intent.type) -> {
                 val uri = intent.data ?: return
                 PendingOFX.set(uri)
                 ofxPendente = true
@@ -98,8 +98,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun isOfxMimeType(type: String?) =
-        type == "application/x-ofx" || type == "application/ofx"
+    private fun isExtratoMimeType(type: String?) = type in setOf(
+        "application/x-ofx",
+        "application/ofx",
+        "text/csv",
+        "text/comma-separated-values"
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

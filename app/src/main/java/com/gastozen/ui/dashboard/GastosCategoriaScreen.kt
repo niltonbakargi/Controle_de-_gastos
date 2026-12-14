@@ -2,6 +2,7 @@ package com.gastozen.ui.dashboard
 
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,6 +33,7 @@ import com.gastozen.util.DateUtils
 fun GastosCategoriaScreen(
     viewModel: GastosCategoriaViewModel,
     onBack: () -> Unit,
+    onVerLancamento: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -73,7 +75,7 @@ fun GastosCategoriaScreen(
                     SectionTitle(Icons.Default.Receipt, "Lançamentos", state.lancamentos.size)
                 }
                 items(state.lancamentos, key = { "lanc_${it.id}" }) { lanc ->
-                    LancamentoItemCard(lanc, corCategoria)
+                    LancamentoItemCard(lanc, corCategoria, onVerLancamento)
                 }
             }
 
@@ -185,8 +187,12 @@ private fun SectionTitle(
 }
 
 @Composable
-private fun LancamentoItemCard(lanc: LancamentoComDetalhes, cor: Color) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun LancamentoItemCard(
+    lanc: LancamentoComDetalhes,
+    cor: Color,
+    onVerLancamento: (Long) -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth().clickable { onVerLancamento(lanc.id) }) {
         Row(
             Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,

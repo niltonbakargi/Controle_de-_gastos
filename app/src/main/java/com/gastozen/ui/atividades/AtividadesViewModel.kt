@@ -2,6 +2,8 @@ package com.gastozen.ui.atividades
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import com.gastozen.data.model.Atividade
 import com.gastozen.data.model.AvaliacaoDia
 import com.gastozen.data.model.DespesaFixa
@@ -18,7 +20,8 @@ import java.time.format.DateTimeFormatter
 
 private val ISO = DateTimeFormatter.ISO_LOCAL_DATE
 
-class AtividadesViewModel(
+@HiltViewModel
+class AtividadesViewModel @Inject constructor(
     private val atividadeRepo: AtividadeRepository,
     private val avaliacaoRepo: AvaliacaoDiaRepository,
     private val despesaFixaRepo: DespesaFixaRepository,

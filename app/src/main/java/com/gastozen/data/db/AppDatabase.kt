@@ -23,11 +23,12 @@ import kotlinx.coroutines.launch
         PagamentoDespesaFixa::class,
         CartaoCredito::class,
         PagamentoFatura::class,
+        Emprestimo::class,
         com.gastozen.data.model.Atividade::class,
         com.gastozen.data.model.AvaliacaoDia::class
     ],
-    version = 7,
-    exportSchema = false
+    version = 8,
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -43,6 +44,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun pagamentoFaturaDao(): PagamentoFaturaDao
     abstract fun atividadeDao(): AtividadeDao
     abstract fun avaliacaoDiaDao(): AvaliacaoDiaDao
+    abstract fun emprestimoDao(): EmprestimoDao
 
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
@@ -204,6 +206,43 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Migração 7→8: campo natureza + emprestimoId em lancamentos + tabela emprestimos
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Novo campo natureza: armazenado como TEXT, default NORMAL para todos os registros existentes
+                db.execSQL(
+                    "ALTER TABLE lancamentos ADD COLUMN natureza TEXT NOT NULL DEFAULT 'NORMAL'"
+                )
+                // Link opcional para o contrato de empréstimo
+                db.execSQL(
+                    "ALTER TABLE lancamentos ADD COLUMN emprestimoId INTEGER"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_lancamentos_emprestimoId` ON `lancamentos` (`emprestimoId`)"
+                )
+
+                // Tabela de contratos de empréstimo
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `emprestimos` (
+                        `id`                INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `descricao`         TEXT NOT NULL,
+                        `valorTotal`        REAL NOT NULL,
+                        `taxaJurosMensal`   REAL NOT NULL DEFAULT 0.0,
+                        `numeroParcelas`    INTEGER NOT NULL,
+                        `parcelasPagas`     INTEGER NOT NULL DEFAULT 0,
+                        `dataInicio`        INTEGER NOT NULL,
+                        `contaId`           INTEGER,
+                        `ativo`             INTEGER NOT NULL DEFAULT 1,
+                        `observacao`        TEXT NOT NULL DEFAULT '',
+                        FOREIGN KEY(`contaId`) REFERENCES `contas`(`id`) ON DELETE SET NULL
+                    )
+                """.trimIndent())
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_emprestimos_contaId` ON `emprestimos` (`contaId`)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: buildDatabase(context).also { INSTANCE = it }
@@ -216,7 +255,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 "gastozen.db"
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

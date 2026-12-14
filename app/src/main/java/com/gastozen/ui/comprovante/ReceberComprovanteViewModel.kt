@@ -1,7 +1,8 @@
 package com.gastozen.ui.comprovante
 
-import android.app.Application
+import android.content.Context
 import android.net.Uri
+import androidx.hilt.android.qualifiers.ApplicationContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gastozen.data.model.*
@@ -9,9 +10,13 @@ import com.gastozen.data.repository.CategoriaRepository
 import com.gastozen.data.repository.DespesaFixaRepository
 import com.gastozen.data.repository.PagamentoDespesaFixaRepository
 import com.gastozen.domain.usecase.CriarLancamentoUseCase
+import com.gastozen.util.ComprovanteContent
 import com.gastozen.util.OcrHelper
-import com.gastozen.util.PendingComprovante
 import com.gastozen.util.PixReceiptParser
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.io.File
@@ -33,13 +38,20 @@ data class ComprovanteFormState(
     val despesaFixaId: Long? = null
 )
 
-class ReceberComprovanteViewModel(
-    private val application: Application,
+@HiltViewModel(assistedFactory = ReceberComprovanteViewModel.Factory::class)
+class ReceberComprovanteViewModel @AssistedInject constructor(
+    @ApplicationContext private val context: Context,
     private val categoriaRepo: CategoriaRepository,
     private val criarUseCase: CriarLancamentoUseCase,
     private val despesaFixaRepo: DespesaFixaRepository,
-    private val pagamentoRepo: PagamentoDespesaFixaRepository
+    private val pagamentoRepo: PagamentoDespesaFixaRepository,
+    @Assisted private val initialContent: ComprovanteContent?
 ) : ViewModel() {
+
+    @AssistedFactory
+    interface Factory {
+        fun create(initialContent: ComprovanteContent?): ReceberComprovanteViewModel
+    }
 
     val categorias: StateFlow<List<Categoria>> = categoriaRepo.getAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -67,22 +79,22 @@ class ReceberComprovanteViewModel(
     }
 
     private fun processarComprovante() {
-        val content = PendingComprovante.consume() ?: run {
+        val content = initialContent ?: run {
             _uiState.value = ComprovanteUiState.Ready
             return
         }
         originalUri = when (content) {
-            is PendingComprovante.Content.Imagem -> content.uri
-            is PendingComprovante.Content.Pdf    -> content.uri
+            is ComprovanteContent.Imagem -> content.uri
+            is ComprovanteContent.Pdf    -> content.uri
         }
         viewModelScope.launch {
             _uiState.value = ComprovanteUiState.Processing
             try {
                 val texto = when (content) {
-                    is PendingComprovante.Content.Imagem ->
-                        OcrHelper.fromUri(application, content.uri)
-                    is PendingComprovante.Content.Pdf ->
-                        OcrHelper.fromPdf(application, content.uri)
+                    is ComprovanteContent.Imagem ->
+                        OcrHelper.fromUri(context, content.uri)
+                    is ComprovanteContent.Pdf ->
+                        OcrHelper.fromPdf(context, content.uri)
                 }
                 val recibo = PixReceiptParser.parse(texto)
                 if (recibo != null) {
@@ -159,8 +171,8 @@ class ReceberComprovanteViewModel(
     /** Copia o comprovante para o armazenamento interno do app para persistência. */
     private fun copiarComprovante(uri: Uri): String? {
         return try {
-            val inputStream = application.contentResolver.openInputStream(uri) ?: return null
-            val dir = File(application.filesDir, "comprovantes").also { it.mkdirs() }
+            val inputStream = context.contentResolver.openInputStream(uri) ?: return null
+            val dir = File(context.filesDir, "comprovantes").also { it.mkdirs() }
             val file = File(dir, "${System.currentTimeMillis()}.jpg")
             file.outputStream().use { out -> inputStream.use { it.copyTo(out) } }
             file.absolutePath

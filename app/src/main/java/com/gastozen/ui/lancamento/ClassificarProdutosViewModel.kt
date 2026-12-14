@@ -7,6 +7,10 @@ import com.gastozen.data.model.ProdutoCompradoComDetalhes
 import com.gastozen.data.repository.CategoriaRepository
 import com.gastozen.data.repository.ProdutoCompradoRepository
 import com.gastozen.domain.usecase.ClassificarProdutoUseCase
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -16,12 +20,18 @@ sealed class ClassificarUiState {
     object Concluido : ClassificarUiState()
 }
 
-class ClassificarProdutosViewModel(
-    private val lancamentoId: Long,
+@HiltViewModel(assistedFactory = ClassificarProdutosViewModel.Factory::class)
+class ClassificarProdutosViewModel @AssistedInject constructor(
+    @Assisted val lancamentoId: Long,
     private val produtoRepo: ProdutoCompradoRepository,
     private val categoriaRepo: CategoriaRepository,
     private val classificarUseCase: ClassificarProdutoUseCase
 ) : ViewModel() {
+
+    @AssistedFactory
+    interface Factory {
+        fun create(lancamentoId: Long): ClassificarProdutosViewModel
+    }
 
     private val _produtos = MutableStateFlow<List<ProdutoCompradoComDetalhes>>(emptyList())
     val produtos: StateFlow<List<ProdutoCompradoComDetalhes>> = _produtos.asStateFlow()

@@ -18,10 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gastozen.data.model.GastoPorCategoria
 import com.gastozen.data.model.LancamentoComDetalhes
+import com.gastozen.data.model.NaturezaLancamento
+import com.gastozen.data.model.SaldoConta
+import com.gastozen.data.model.TipoConta
 import com.gastozen.data.model.TipoLancamento
 import com.gastozen.util.CurrencyUtils
 import com.gastozen.util.DateUtils
@@ -36,6 +40,7 @@ fun DashboardScreen(
     onProdutosComprados: () -> Unit = {},
     onCategoria: (categoriaId: Long, year: Int, month: Int) -> Unit = { _, _, _ -> },
     onImportarExtrato: () -> Unit = {},
+    onConfiguracoes: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -55,6 +60,9 @@ fun DashboardScreen(
                     }
                     IconButton(onClick = onQrCode) {
                         Icon(Icons.Default.QrCodeScanner, contentDescription = "Ler QR Code")
+                    }
+                    IconButton(onClick = onConfiguracoes) {
+                        Icon(Icons.Default.Settings, contentDescription = "Configurações")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -97,12 +105,33 @@ fun DashboardScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        item { ResumoCards(state) }
+                        // ── Saldo acumulado ───────────────────────────────────
+                        item { SaldoAcumuladoCard(state, filtro) }
 
-                        // ── Dashboard de Categorias ────────────────────────────
+                        // ── Entradas e Saídas do mês ─────────────────────────
+                        item { ResumoMensalCards(state.resumo) }
+
+                        // ── Detalhamento por natureza (impostos/empréstimos) ──
+                        val temDetalhamento = state.resumo.totalImpostos > 0 ||
+                            state.resumo.totalEmprestimosPagos > 0 ||
+                            state.resumo.totalEmprestimosRecebidos > 0
+                        if (temDetalhamento) {
+                            item { DetalhamentoNaturezaCard(state.resumo) }
+                        }
+
+                        // ── A vencer ──────────────────────────────────────────
+                        if (state.resumo.totalAVencer > 0) {
+                            item { AVencerCard(state.resumo.totalAVencer) }
+                        }
+
+                        // ── Saldos por conta ──────────────────────────────────
+                        if (state.saldosPorConta.isNotEmpty()) {
+                            item { SaldosContaSection(state.saldosPorConta) }
+                        }
+
+                        // ── Gastos por categoria ──────────────────────────────
                         if (state.gastosPorCategoria.isNotEmpty()) {
                             item {
-                                // usa a soma das categorias como total (inclui produtos NF-e)
                                 val totalCategorias = state.gastosPorCategoria.sumOf { it.total }
                                 DashboardCategorias(
                                     gastos = state.gastosPorCategoria,
@@ -114,6 +143,7 @@ fun DashboardScreen(
                             }
                         }
 
+                        // ── Últimos lançamentos ───────────────────────────────
                         item {
                             Text(
                                 "Últimos lançamentos",
@@ -136,7 +166,293 @@ fun DashboardScreen(
     }
 }
 
-// ── Dashboard de categorias ────────────────────────────────────────────────────
+// ── Saldo Acumulado ────────────────────────────────────────────────────────────
+
+@Composable
+private fun SaldoAcumuladoCard(state: DashboardUiState.Success, filtro: FiltroMes) {
+    val positivo = state.saldoAtual >= 0
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (positivo)
+                MaterialTheme.colorScheme.primaryContainer
+            else
+                MaterialTheme.colorScheme.errorContainer
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                "Saldo em ${DateUtils.formatMonth(filtro.inicio)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                CurrencyUtils.format(state.saldoAtual),
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (positivo)
+                    MaterialTheme.colorScheme.primary
+                else
+                    MaterialTheme.colorScheme.error
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                LabelValorSmall(
+                    label = "Saldo anterior",
+                    valor = state.saldoAnterior,
+                    corPositivo = true
+                )
+                LabelValorSmall(
+                    label = "Variação do mês",
+                    valor = state.resumo.saldo,
+                    corPositivo = state.resumo.saldo >= 0
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LabelValorSmall(label: String, valor: Double, corPositivo: Boolean) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            CurrencyUtils.format(valor),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = if (corPositivo) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.error
+        )
+    }
+}
+
+// ── Entradas e Saídas ──────────────────────────────────────────────────────────
+
+@Composable
+private fun ResumoMensalCards(resumo: com.gastozen.data.model.ResumoMensal) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Card(
+            modifier = Modifier.weight(1f),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer
+            )
+        ) {
+            Column(
+                Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Default.TrendingUp, contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary)
+                    Text("Entradas", style = MaterialTheme.typography.bodySmall)
+                }
+                Text(
+                    CurrencyUtils.format(resumo.totalEntradas),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                if (resumo.totalEmprestimosRecebidos > 0) {
+                    Text(
+                        "incl. empréstimos",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        Card(
+            modifier = Modifier.weight(1f),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer
+            )
+        ) {
+            Column(
+                Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Default.TrendingDown, contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.error)
+                    Text("Saídas", style = MaterialTheme.typography.bodySmall)
+                }
+                Text(
+                    CurrencyUtils.format(resumo.totalSaidas),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.error
+                )
+                val extras = buildList {
+                    if (resumo.totalImpostos > 0) add("impostos")
+                    if (resumo.totalEmprestimosPagos > 0) add("empréstimos")
+                }
+                if (extras.isNotEmpty()) {
+                    Text(
+                        "incl. ${extras.joinToString(" e ")}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ── Detalhamento por Natureza ──────────────────────────────────────────────────
+
+@Composable
+private fun DetalhamentoNaturezaCard(resumo: com.gastozen.data.model.ResumoMensal) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Detalhamento do mês",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            LinhaDetalhe("Receitas normais", resumo.totalReceitas,
+                Icons.Default.WorkspacePremium, MaterialTheme.colorScheme.primary)
+            if (resumo.totalEmprestimosRecebidos > 0)
+                LinhaDetalhe("Empréstimos recebidos", resumo.totalEmprestimosRecebidos,
+                    Icons.Default.AccountBalance, MaterialTheme.colorScheme.tertiary)
+            HorizontalDivider()
+            LinhaDetalhe("Despesas normais", resumo.totalDespesas,
+                Icons.Default.ShoppingBag, MaterialTheme.colorScheme.error)
+            if (resumo.totalImpostos > 0)
+                LinhaDetalhe("Impostos", resumo.totalImpostos,
+                    Icons.Default.Receipt, Color(0xFFE65100))
+            if (resumo.totalEmprestimosPagos > 0)
+                LinhaDetalhe("Parcelas de empréstimo", resumo.totalEmprestimosPagos,
+                    Icons.Default.AccountBalance, Color(0xFF6A1B9A))
+        }
+    }
+}
+
+@Composable
+private fun LinhaDetalhe(
+    label: String,
+    valor: Double,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    cor: Color
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(icon, contentDescription = null,
+                modifier = Modifier.size(16.dp), tint = cor)
+            Text(label, style = MaterialTheme.typography.bodySmall)
+        }
+        Text(
+            CurrencyUtils.format(valor),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = cor
+        )
+    }
+}
+
+// ── A Vencer ───────────────────────────────────────────────────────────────────
+
+@Composable
+private fun AVencerCard(totalAVencer: Double) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer
+        )
+    ) {
+        Row(
+            Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text("A vencer", style = MaterialTheme.typography.bodySmall)
+                Text(CurrencyUtils.format(totalAVencer),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+// ── Saldos por Conta ───────────────────────────────────────────────────────────
+
+@Composable
+private fun SaldosContaSection(saldos: List<SaldoConta>) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                "Saldo das contas",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(4.dp))
+            saldos.forEach { conta ->
+                SaldoContaRow(conta)
+                if (conta != saldos.last()) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SaldoContaRow(conta: SaldoConta) {
+    val icone = when (conta.tipo) {
+        TipoConta.CARTEIRA  -> Icons.Default.Wallet
+        TipoConta.CORRENTE  -> Icons.Default.AccountBalance
+        TipoConta.CARTAO    -> Icons.Default.CreditCard
+    }
+    val positivo = conta.saldoAtual >= 0
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(icone, contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f)) {
+            Text(conta.contaNome, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                buildString {
+                    append("↑ ${CurrencyUtils.format(conta.totalEntradas)}")
+                    append("  ↓ ${CurrencyUtils.format(conta.totalSaidas)}")
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text(
+            CurrencyUtils.format(conta.saldoAtual),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = if (positivo) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.error
+        )
+    }
+}
+
+// ── Dashboard de Categorias ────────────────────────────────────────────────────
 
 @Composable
 private fun DashboardCategorias(
@@ -153,7 +469,7 @@ private fun DashboardCategorias(
             ) {
                 Text(
                     "Gastos por Categoria",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -163,7 +479,6 @@ private fun DashboardCategorias(
                 )
             }
 
-            // Barra empilhada de cores (mini gráfico)
             if (totalDespesas > 0) {
                 Spacer(Modifier.height(8.dp))
                 BarraEmpilhada(gastos, totalDespesas)
@@ -195,8 +510,12 @@ private fun BarraEmpilhada(gastos: List<GastoPorCategoria>, total: Double) {
             val pct = if (total > 0) (gasto.total / total).toFloat() else 0f
             val cor = try { Color(AndroidColor.parseColor(gasto.categoriaCorHex)) }
                       catch (_: Exception) { Color.Gray }
-            Box(modifier = Modifier.weight(pct.coerceAtLeast(0.001f)).fillMaxHeight()
-                .background(cor))
+            Box(
+                modifier = Modifier
+                    .weight(pct.coerceAtLeast(0.001f))
+                    .fillMaxHeight()
+                    .background(cor)
+            )
         }
     }
 }
@@ -221,10 +540,8 @@ private fun CategoriaRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Bolinha colorida
         Box(Modifier.size(12.dp).clip(CircleShape).background(cor))
 
-        // Nome e barra
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(gasto.categoriaNome, style = MaterialTheme.typography.bodyMedium)
@@ -242,24 +559,21 @@ private fun CategoriaRow(
             )
         }
 
-        // Valor + seta
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 CurrencyUtils.format(gasto.total),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold
             )
-            Icon(
-                Icons.Default.ChevronRight,
-                contentDescription = null,
+            Icon(Icons.Default.ChevronRight, contentDescription = null,
                 modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
-// ── Componentes existentes ─────────────────────────────────────────────────────
+// ── Seletor de Mês ─────────────────────────────────────────────────────────────
 
 @Composable
 private fun MesSelectorRow(filtro: FiltroMes, onAnterior: () -> Unit, onSeguinte: () -> Unit) {
@@ -285,70 +599,7 @@ private fun MesSelectorRow(filtro: FiltroMes, onAnterior: () -> Unit, onSeguinte
     }
 }
 
-@Composable
-private fun ResumoCards(state: DashboardUiState.Success) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = if (state.resumo.saldo >= 0)
-                    MaterialTheme.colorScheme.primaryContainer
-                else
-                    MaterialTheme.colorScheme.errorContainer
-            )
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text("Saldo do Mês", style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    CurrencyUtils.format(state.resumo.saldo),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Card(modifier = Modifier.weight(1f)) {
-                Column(Modifier.padding(12.dp)) {
-                    Text("Receitas", style = MaterialTheme.typography.bodySmall)
-                    Text(
-                        CurrencyUtils.format(state.resumo.totalReceitas),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-            Card(modifier = Modifier.weight(1f)) {
-                Column(Modifier.padding(12.dp)) {
-                    Text("Despesas", style = MaterialTheme.typography.bodySmall)
-                    Text(
-                        CurrencyUtils.format(state.resumo.totalDespesas),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        }
-
-        if (state.resumo.totalAVencer > 0) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
-            ) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("A vencer: ${CurrencyUtils.format(state.resumo.totalAVencer)}")
-                }
-            }
-        }
-    }
-}
+// ── Card de Lançamento ─────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -381,13 +632,23 @@ private fun LancamentoCard(
         Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(lancamento.descricao, style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            lancamento.descricao,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        NaturezaBadge(lancamento.natureza)
+                    }
                     Text(
                         buildString {
                             lancamento.categoriaNome?.let { append(it) }
                             append(" • ")
                             append(DateUtils.format(lancamento.data))
+                            lancamento.contaNome?.let { append(" • $it") }
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -395,7 +656,9 @@ private fun LancamentoCard(
                 }
                 Text(
                     buildString {
-                        if (lancamento.tipo == TipoLancamento.RECEITA) append("+") else append("-")
+                        if (lancamento.tipo == TipoLancamento.RECEITA ||
+                            lancamento.natureza == NaturezaLancamento.EMPRESTIMO_RECEBIDO)
+                            append("+") else append("-")
                         append(CurrencyUtils.format(lancamento.valor))
                     },
                     style = MaterialTheme.typography.bodyLarge,
@@ -407,5 +670,29 @@ private fun LancamentoCard(
                 )
             }
         }
+    }
+}
+
+// ── Badge de Natureza ──────────────────────────────────────────────────────────
+
+@Composable
+private fun NaturezaBadge(natureza: NaturezaLancamento) {
+    val (label, cor) = when (natureza) {
+        NaturezaLancamento.IMPOSTO              -> "Imposto" to Color(0xFFE65100)
+        NaturezaLancamento.EMPRESTIMO_PAGO      -> "Empréstimo" to Color(0xFF6A1B9A)
+        NaturezaLancamento.EMPRESTIMO_RECEBIDO  -> "Empréstimo" to Color(0xFF1565C0)
+        NaturezaLancamento.TRANSFERENCIA        -> "Transferência" to Color(0xFF00695C)
+        NaturezaLancamento.NORMAL               -> return  // sem badge
+    }
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = cor.copy(alpha = 0.15f)
+    ) {
+        Text(
+            label,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = cor
+        )
     }
 }

@@ -2,6 +2,7 @@ package com.gastozen.data.repository
 
 import com.gastozen.data.db.*
 import com.gastozen.data.model.*
+import com.gastozen.data.model.StatusCategorizacao
 import kotlinx.coroutines.flow.Flow
 
 class ContaRepository(private val dao: ContaDao) {
@@ -39,19 +40,36 @@ class LancamentoRepository(private val dao: LancamentoDao) {
         dao.getLancamentosFatura(cartaoId, faturaAno, faturaMes)
     fun getTotalFatura(cartaoId: Long, ano: Int, mes: Int) = dao.getTotalFatura(cartaoId, ano, mes)
 
+    // Saldo acumulado total de todas as contas até a data informada
+    fun getSaldoAcumuladoTotal(ate: Long): Flow<Double> = dao.getSaldoAcumuladoTotal(ate)
+
+    // Saldo individual por conta até a data informada
+    fun getSaldosPorConta(ate: Long): Flow<List<SaldoConta>> = dao.getSaldosPorConta(ate)
+
     suspend fun insert(lancamento: Lancamento) = dao.insert(lancamento)
     suspend fun insertAll(lancamentos: List<Lancamento>) = dao.insertAll(lancamentos)
     suspend fun update(lancamento: Lancamento) = dao.update(lancamento)
     suspend fun delete(lancamento: Lancamento) = dao.delete(lancamento)
     suspend fun deleteById(id: Long) = dao.deleteById(id)
     suspend fun deletePorPeriodo(inicio: Long, fim: Long) = dao.deletePorPeriodo(inicio, fim)
-    suspend fun deleteAll() = dao.deleteAll()
+    /** Apaga TODOS os lançamentos. Operação destrutiva — use somente via tela de reset confirmado. */
+    suspend fun limparParaReset() = dao.deleteAll()
     suspend fun getById(id: Long) = dao.getById(id)
+    suspend fun getByGrupoParcela(grupoParcela: String) = dao.getByGrupoParcela(grupoParcela)
     suspend fun getComDetalhesById(id: Long) = dao.getComDetalhesById(id)
     suspend fun getPendentes() = dao.getPendentes()
     fun countPendentes() = dao.countPendentes()
-    suspend fun updateCategorizacao(id: Long, categoriaId: Long?, status: String, obs: String) =
-        dao.updateCategorizacao(id, categoriaId, status, obs)
+    /** Categoriza o lançamento e marca como revisado. */
+    suspend fun categorizar(id: Long, categoriaId: Long?) =
+        dao.updateCategorizacao(id, categoriaId, StatusCategorizacao.CATEGORIZADO, "")
+
+    /** Categoriza com observação manual (sem categoria). */
+    suspend fun categorizarComObservacao(id: Long, obs: String) =
+        dao.updateCategorizacao(id, null, StatusCategorizacao.CATEGORIZADO, obs)
+
+    /** Marca o lançamento como desconhecido pelo usuário. */
+    suspend fun marcarDesconhecido(id: Long) =
+        dao.updateCategorizacao(id, null, StatusCategorizacao.DESCONHECIDO, "")
 }
 
 class ProdutoCompradoRepository(private val dao: ProdutoCompradoDao) {
@@ -59,6 +77,7 @@ class ProdutoCompradoRepository(private val dao: ProdutoCompradoDao) {
     suspend fun getByLancamento(lancamentoId: Long) = dao.getByLancamento(lancamentoId)
     suspend fun getSemCategoria(lancamentoId: Long) = dao.getSemCategoria(lancamentoId)
     fun getByPeriodo(inicio: Long, fim: Long) = dao.getByPeriodo(inicio, fim)
+    fun getByPeriodoComLoja(inicio: Long, fim: Long) = dao.getByPeriodoComLoja(inicio, fim)
     fun getPorCategoria(categoriaId: Long, inicio: Long, fim: Long) = dao.getPorCategoria(categoriaId, inicio, fim)
     suspend fun updateCategoria(id: Long, categoriaId: Long) = dao.updateCategoria(id, categoriaId)
 }
@@ -100,6 +119,16 @@ class PagamentoFaturaRepository(private val dao: PagamentoFaturaDao) {
     suspend fun insert(p: PagamentoFatura) = dao.insert(p)
     suspend fun update(p: PagamentoFatura) = dao.update(p)
     suspend fun deleteById(id: Long) = dao.deleteById(id)
+}
+
+class EmprestimoRepository(private val dao: EmprestimoDao) {
+    fun getAll(): Flow<List<Emprestimo>> = dao.getAll()
+    fun getAtivos(): Flow<List<Emprestimo>> = dao.getAtivos()
+    suspend fun getById(id: Long) = dao.getById(id)
+    suspend fun insert(e: Emprestimo) = dao.insert(e)
+    suspend fun update(e: Emprestimo) = dao.update(e)
+    suspend fun incrementarParcelasPagas(id: Long) = dao.incrementarParcelasPagas(id)
+    suspend fun delete(e: Emprestimo) = dao.delete(e)
 }
 
 class AtividadeRepository(private val dao: com.gastozen.data.db.AtividadeDao) {

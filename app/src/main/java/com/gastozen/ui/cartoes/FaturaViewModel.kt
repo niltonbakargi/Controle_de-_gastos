@@ -5,16 +5,26 @@ import androidx.lifecycle.viewModelScope
 import com.gastozen.data.model.*
 import com.gastozen.data.repository.*
 import com.gastozen.util.FaturaUtils
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
-class FaturaViewModel(
-    val cartaoId: Long,
+@HiltViewModel(assistedFactory = FaturaViewModel.Factory::class)
+class FaturaViewModel @AssistedInject constructor(
+    @Assisted val cartaoId: Long,
     private val cartaoRepo: CartaoCreditoRepository,
     private val lancamentoRepo: LancamentoRepository,
     private val pagamentoRepo: PagamentoFaturaRepository
 ) : ViewModel() {
+
+    @AssistedFactory
+    interface Factory {
+        fun create(cartaoId: Long): FaturaViewModel
+    }
 
     private val hoje = Calendar.getInstance()
 

@@ -1,17 +1,23 @@
 package com.gastozen.ui.extrato
 
-import android.app.Application
+import android.content.Context
+import androidx.hilt.android.qualifiers.ApplicationContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gastozen.data.model.Lancamento
+import com.gastozen.data.model.StatusCategorizacao
+import com.gastozen.data.model.TipoLancamento
 import com.gastozen.data.model.TipoPagamento
 import com.gastozen.data.repository.LancamentoRepository
 import com.gastozen.util.CSVExtratoParser
 import com.gastozen.util.FaturaPdfParser
 import com.gastozen.util.OFXParser
 import com.gastozen.util.PdfTextExtractor
-import com.gastozen.util.PendingOFX
 import com.gastozen.util.TransacaoOFX
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,10 +38,17 @@ sealed class ExtratoUiState {
     data class Erro(val msg: String) : ExtratoUiState()
 }
 
-class ImportarExtratoViewModel(
-    private val application: Application,
-    private val lancamentoRepo: LancamentoRepository
+@HiltViewModel(assistedFactory = ImportarExtratoViewModel.Factory::class)
+class ImportarExtratoViewModel @AssistedInject constructor(
+    @ApplicationContext private val context: Context,
+    private val lancamentoRepo: LancamentoRepository,
+    @Assisted private val uriString: String?
 ) : ViewModel() {
+
+    @AssistedFactory
+    interface Factory {
+        fun create(uriString: String?): ImportarExtratoViewModel
+    }
 
     private val _uiState = MutableStateFlow<ExtratoUiState>(ExtratoUiState.Carregando)
     val uiState: StateFlow<ExtratoUiState> = _uiState.asStateFlow()
@@ -49,13 +62,13 @@ class ImportarExtratoViewModel(
         viewModelScope.launch {
             _uiState.value = ExtratoUiState.Carregando
             try {
-                val uri = PendingOFX.consume() ?: run {
+                val uri = uriString?.let { android.net.Uri.parse(it) } ?: run {
                     _uiState.value = ExtratoUiState.Vazio
                     return@launch
                 }
 
                 val lista = if (isPdf(uri)) {
-                    val pdfText = PdfTextExtractor.extract(application, uri)
+                    val pdfText = PdfTextExtractor.extract(context, uri)
                     FaturaPdfParser.parse(pdfText)
                 } else {
                     val content = lerArquivo(uri)
@@ -102,8 +115,8 @@ class ImportarExtratoViewModel(
                             tipo         = t.tipo,
                             tipoPagamento = TipoPagamento.OUTROS,
                             // Débitos ficam pendentes de categorização; receitas já estão ok
-                            statusCategorizacao = if (t.tipo == com.gastozen.data.model.TipoLancamento.RECEITA)
-                                "CATEGORIZADO" else "PENDENTE"
+                            statusCategorizacao = if (t.tipo == TipoLancamento.RECEITA)
+                                StatusCategorizacao.CATEGORIZADO else StatusCategorizacao.PENDENTE
                         )
                     }
                 )
@@ -119,10 +132,10 @@ class ImportarExtratoViewModel(
     // ── Detecção de PDF ───────────────────────────────────────────────────────
 
     private fun isPdf(uri: android.net.Uri): Boolean {
-        val mime = application.contentResolver.getType(uri)
+        val mime = context.contentResolver.getType(uri)
         if (mime == "application/pdf") return true
         val name = try {
-            val cursor = application.contentResolver.query(uri, null, null, null, null)
+            val cursor = context.contentResolver.query(uri, null, null, null, null)
             cursor?.use {
                 val idx = it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                 if (it.moveToFirst() && idx >= 0) it.getString(idx) else null
@@ -134,7 +147,7 @@ class ImportarExtratoViewModel(
     // ── Leitura de arquivo com detecção de encoding ───────────────────────────
 
     private fun lerArquivo(uri: android.net.Uri): String {
-        val bytes = application.contentResolver.openInputStream(uri)?.readBytes() ?: return ""
+        val bytes = context.contentResolver.openInputStream(uri)?.readBytes() ?: return ""
         val utf8 = String(bytes, Charsets.UTF_8)
         return if (utf8.contains('\uFFFD')) String(bytes, Charsets.ISO_8859_1) else utf8
     }

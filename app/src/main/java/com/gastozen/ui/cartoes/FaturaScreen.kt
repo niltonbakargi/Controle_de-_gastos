@@ -1,5 +1,6 @@
 package com.gastozen.ui.cartoes
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,6 +26,7 @@ import com.gastozen.util.FaturaUtils
 fun FaturaScreen(
     viewModel: FaturaViewModel,
     onBack: () -> Unit,
+    onVerLancamento: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val cartao by viewModel.cartao.collectAsStateWithLifecycle()
@@ -172,7 +174,7 @@ fun FaturaScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 items(lancamentos, key = { it.id }) { lancamento ->
-                    LancamentoFaturaItem(lancamento)
+                    LancamentoFaturaItem(lancamento, onVerLancamento)
                 }
             }
         }
@@ -188,17 +190,35 @@ fun FaturaScreen(
 }
 
 @Composable
-private fun LancamentoFaturaItem(lancamento: LancamentoComDetalhes) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun LancamentoFaturaItem(
+    lancamento: LancamentoComDetalhes,
+    onVerLancamento: (Long) -> Unit
+) {
+    val temNfe = lancamento.nfeCnpj != null
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onVerLancamento(lancamento.id) }
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(lancamento.descricao,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(lancamento.descricao,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium)
+                    if (temNfe) {
+                        Icon(
+                            Icons.Default.Receipt,
+                            contentDescription = "Ver produtos NF-e",
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
                 Text(
                     buildString {
                         append(DateUtils.format(lancamento.data))
@@ -209,11 +229,19 @@ private fun LancamentoFaturaItem(lancamento: LancamentoComDetalhes) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Text(
-                "R$ ${"%.2f".format(lancamento.valor)}",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "R$ ${"%.2f".format(lancamento.valor)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

@@ -8,6 +8,10 @@ import com.gastozen.data.repository.CategoriaRepository
 import com.gastozen.data.repository.LancamentoRepository
 import com.gastozen.data.repository.ProdutoCompradoRepository
 import com.gastozen.util.DateUtils
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 
 data class GastosCategoriaState(
@@ -21,14 +25,20 @@ data class GastosCategoriaState(
     val total get() = totalLancamentos + totalProdutos
 }
 
-class GastosCategoriaViewModel(
-    val categoriaId: Long,
-    val year: Int,
-    val month: Int,
+@HiltViewModel(assistedFactory = GastosCategoriaViewModel.Factory::class)
+class GastosCategoriaViewModel @AssistedInject constructor(
+    @Assisted val categoriaId: Long,
+    @Assisted val year: Int,
+    @Assisted val month: Int,
     private val lancamentoRepo: LancamentoRepository,
     private val produtoRepo: ProdutoCompradoRepository,
     private val categoriaRepo: CategoriaRepository
 ) : ViewModel() {
+
+    @AssistedFactory
+    interface Factory {
+        fun create(categoriaId: Long, year: Int, month: Int): GastosCategoriaViewModel
+    }
 
     private val inicio = DateUtils.startOfMonth(year, month)
     private val fim = DateUtils.endOfMonth(year, month)

@@ -32,6 +32,34 @@ data class Categoria(
 enum class TipoLancamento { DEBITO, CREDITO, RECEITA }
 enum class TipoPagamento  { DINHEIRO, CARTAO_DEBITO, CARTAO_CREDITO, PIX, OUTROS }
 
+/**
+ * Classifica a NATUREZA do lançamento, independente da direção (tipo).
+ *
+ * NORMAL            → gasto ou receita comum
+ * IMPOSTO           → tributos (DAS, IRPF, IPTU, IPVA…)
+ * EMPRESTIMO_RECEBIDO → dinheiro de empréstimo recebido (entrada, mas não é receita real)
+ * EMPRESTIMO_PAGO   → parcela de empréstimo paga (saída, mas separada de gastos normais)
+ * TRANSFERENCIA     → movimentação entre contas próprias (par de lançamentos vinculados
+ *                     via grupoParcela; cancela-se no saldo total)
+ */
+enum class NaturezaLancamento {
+    NORMAL,
+    IMPOSTO,
+    EMPRESTIMO_RECEBIDO,
+    EMPRESTIMO_PAGO,
+    TRANSFERENCIA
+}
+
+/** Status do fluxo de categorização de um lançamento importado. */
+enum class StatusCategorizacao {
+    /** Importado — aguarda revisão do usuário. */
+    PENDENTE,
+    /** Revisado e categorizado (fluxo normal ou pelo usuário). */
+    CATEGORIZADO,
+    /** Usuário marcou explicitamente como desconhecido. */
+    DESCONHECIDO
+}
+
 @Entity(
     tableName = "lancamentos",
     foreignKeys = [
@@ -53,7 +81,8 @@ enum class TipoPagamento  { DINHEIRO, CARTAO_DEBITO, CARTAO_CREDITO, PIX, OUTROS
         Index("categoriaId"),
         Index("data"),
         Index("grupoParcela"),
-        Index("cartaoId")
+        Index("cartaoId"),
+        Index("emprestimoId")
     ]
 )
 data class Lancamento(
@@ -72,19 +101,45 @@ data class Lancamento(
     val observacao: String = "",
     val fotoPath: String? = null,
     val grupoParcela: String? = null,
-    val desconto: Double = 0.0,     // desconto rastreado da NF-e
-    val nfeCnpj: String? = null,    // CNPJ do emitente (NF-e)
-    val cartaoId: Long? = null,     // qual cartão de crédito foi usado
-    val faturaAno: Int? = null,     // ano da fatura que pertence esta compra
-    val faturaMes: Int? = null,     // mês da fatura (1-12)
-    // PENDENTE = importado, aguarda categorização
-    // CATEGORIZADO = revisado pelo usuário (tem categoriaId ou observação)
-    // DESCONHECIDO = usuário não sabe o que foi
-    val statusCategorizacao: String = "CATEGORIZADO"
+    val desconto: Double = 0.0,
+    val nfeCnpj: String? = null,
+    val cartaoId: Long? = null,
+    val faturaAno: Int? = null,
+    val faturaMes: Int? = null,
+    val statusCategorizacao: StatusCategorizacao = StatusCategorizacao.CATEGORIZADO,
+    // Natureza do lançamento — permite separar impostos, empréstimos e transferências
+    val natureza: NaturezaLancamento = NaturezaLancamento.NORMAL,
+    // Quando natureza = EMPRESTIMO_RECEBIDO ou EMPRESTIMO_PAGO, aponta para o Emprestimo
+    val emprestimoId: Long? = null
+)
+
+// ── Empréstimo ─────────────────────────────────────────────────────────────────
+// Contrato de empréstimo. Cada parcela paga gera um Lancamento com
+// natureza = EMPRESTIMO_PAGO e emprestimoId apontando para este registro.
+@Entity(
+    tableName = "emprestimos",
+    foreignKeys = [ForeignKey(
+        entity = Conta::class,
+        parentColumns = ["id"],
+        childColumns = ["contaId"],
+        onDelete = ForeignKey.SET_NULL
+    )],
+    indices = [Index("contaId")]
+)
+data class Emprestimo(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val descricao: String,                  // ex: "Empréstimo Caixa", "Crédito Consignado"
+    val valorTotal: Double,                 // valor total emprestado
+    val taxaJurosMensal: Double = 0.0,      // taxa de juros mensal em %
+    val numeroParcelas: Int,                // quantidade total de parcelas
+    val parcelasPagas: Int = 0,             // parcelas já pagas (atualizado a cada pagamento)
+    val dataInicio: Long,                   // data do recebimento / primeiro pagamento
+    val contaId: Long? = null,              // conta onde o dinheiro foi depositado
+    val ativo: Boolean = true,
+    val observacao: String = ""
 )
 
 // ── Produto Comprado ────────────────────────────────────────────────────────────
-// Armazena cada item da nota fiscal; linked ao único Lancamento da compra.
 @Entity(
     tableName = "produtos_comprados",
     foreignKeys = [
@@ -116,7 +171,6 @@ data class ProdutoComprado(
 )
 
 // ── Despesa Fixa ───────────────────────────────────────────────────────────────
-// Conta fixa mensal (internet, energia, pensão, parcela, etc.)
 @Entity(
     tableName = "despesas_fixas",
     foreignKeys = [ForeignKey(
@@ -131,14 +185,13 @@ data class DespesaFixa(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val nome: String,
     val valor: Double,
-    val diaVencimento: Int,       // 1-31
+    val diaVencimento: Int,
     val categoriaId: Long? = null,
     val ativa: Boolean = true,
     val observacao: String = ""
 )
 
 // ── Pagamento de Despesa Fixa ──────────────────────────────────────────────────
-// Registro do pagamento de uma despesa fixa em determinado mês/ano.
 @Entity(
     tableName = "pagamentos_despesa_fixa",
     foreignKeys = [ForeignKey(
@@ -160,8 +213,8 @@ data class PagamentoDespesaFixa(
     val valorPago: Double? = null,
     val dataPagamento: Long? = null,
     val pago: Boolean = false,
-    val comprovantePath: String? = null,  // caminho local do boleto/comprovante
-    val lancamentoId: Long? = null        // lançamento gerado no pagamento
+    val comprovantePath: String? = null,
+    val lancamentoId: Long? = null
 )
 
 // ── Cartão de Crédito ──────────────────────────────────────────────────────────
@@ -169,8 +222,8 @@ data class PagamentoDespesaFixa(
 data class CartaoCredito(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val nome: String,
-    val diaFechamento: Int,   // dia do mês que a fatura fecha (ex: 5)
-    val diaVencimento: Int,   // dia do mês que a fatura vence (ex: 15)
+    val diaFechamento: Int,
+    val diaVencimento: Int,
     val limite: Double? = null,
     val corHex: String = "#6200EE"
 )
@@ -229,13 +282,67 @@ data class GastoPorCategoria(
     val total: Double
 )
 
+/**
+ * Resumo financeiro mensal expandido.
+ *
+ * totalReceitas         → entradas reais (natureza=NORMAL, tipo=RECEITA)
+ * totalDespesas         → saídas normais (natureza=NORMAL, tipo=DEBITO/CREDITO)
+ * totalImpostos         → tributos pagos (natureza=IMPOSTO)
+ * totalEmprestimosPagos → parcelas de empréstimos pagas (natureza=EMPRESTIMO_PAGO)
+ * totalEmprestimosRecebidos → dinheiro de empréstimo recebido (natureza=EMPRESTIMO_RECEBIDO)
+ * totalAVencer          → despesas com dataVencimento futura
+ *
+ * Transferências são excluídas do resumo pois se cancelam no total.
+ */
 data class ResumoMensal(
     val totalReceitas: Double,
     val totalDespesas: Double,
+    val totalImpostos: Double,
+    val totalEmprestimosPagos: Double,
+    val totalEmprestimosRecebidos: Double,
     val totalAVencer: Double
 ) {
-    val saldo: Double get() = totalReceitas - totalDespesas
+    val totalEntradas: Double get() = totalReceitas + totalEmprestimosRecebidos
+    val totalSaidas: Double  get() = totalDespesas + totalImpostos + totalEmprestimosPagos
+    val saldo: Double        get() = totalEntradas - totalSaidas
 }
+
+/**
+ * Saldo atual de uma conta individual.
+ * Calculado dinamicamente: saldoInicial + todas as entradas - todas as saídas.
+ */
+data class SaldoConta(
+    val contaId: Long,
+    val contaNome: String,
+    val tipo: TipoConta,
+    val saldoInicial: Double,
+    val totalEntradas: Double,
+    val totalSaidas: Double
+) {
+    val saldoAtual: Double get() = saldoInicial + totalEntradas - totalSaidas
+}
+
+/**
+ * Produto comprado enriquecido com dados do estabelecimento (da tabela lancamentos).
+ * Usado no dashboard de produtos para agrupamento por loja e ranking.
+ */
+data class ProdutoComLoja(
+    val id: Long,
+    val lancamentoId: Long,
+    val nome: String,
+    val ncm: String,
+    val quantidade: Double,
+    val valorUnitario: Double,
+    val valorTotal: Double,
+    val categoriaId: Long?,
+    val data: Long,
+    @androidx.room.ColumnInfo(name = "categoriaNome")   val categoriaNome: String?,
+    @androidx.room.ColumnInfo(name = "categoriaCorHex") val categoriaCorHex: String?,
+    @androidx.room.ColumnInfo(name = "categoriaIcone")  val categoriaIcone: String?,
+    // do lancamento pai
+    val nfeCnpj: String?,
+    @androidx.room.ColumnInfo(name = "lojaDescricao")   val lojaDescricao: String?
+)
 
 data class ProdutoCompradoComDetalhes(
     val id: Long,

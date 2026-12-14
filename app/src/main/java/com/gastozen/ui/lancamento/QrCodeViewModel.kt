@@ -2,6 +2,8 @@ package com.gastozen.ui.lancamento
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import com.gastozen.data.model.*
 import com.gastozen.data.repository.CartaoCreditoRepository
 import com.gastozen.data.repository.CategoriaRepository
@@ -31,7 +33,8 @@ sealed class QrCodeUiState {
     data class Error(val message: String, val url: String = "") : QrCodeUiState()
 }
 
-class QrCodeViewModel(
+@HiltViewModel
+class QrCodeViewModel @Inject constructor(
     private val categoriaRepo: CategoriaRepository,
     private val regraRepo: RegraCategoriaRepository,
     private val produtoRepo: ProdutoCompradoRepository,
@@ -99,7 +102,7 @@ class QrCodeViewModel(
 
                 // Resolve categorias pelos produtos
                 val produtos = nota.produtos.map { p ->
-                    val categoriaId = regraUseCase.findCategoria(p.nome, p.ncm, regraRepo)
+                    val categoriaId = regraUseCase.findCategoria(p.nome, p.ncm)
                     ProdutoComprado(
                         lancamentoId = 0L, // será preenchido após insert
                         nome = p.nome,

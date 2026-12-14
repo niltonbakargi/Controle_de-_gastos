@@ -2,8 +2,11 @@ package com.gastozen.ui.despesasfixas
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import com.gastozen.data.model.*
 import com.gastozen.data.repository.*
+import com.gastozen.domain.usecase.MarcarPagamentoDespesaFixaUseCase
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -17,11 +20,12 @@ data class DespesaFixaComStatus(
 
 data class MesSelecionado(val ano: Int, val mes: Int)  // mes: 1-12
 
-class DespesasFixasViewModel(
+@HiltViewModel
+class DespesasFixasViewModel @Inject constructor(
     private val despesaRepo: DespesaFixaRepository,
     private val pagamentoRepo: PagamentoDespesaFixaRepository,
     private val categoriaRepo: CategoriaRepository,
-    private val lancamentoRepo: LancamentoRepository
+    private val marcarPagamentoUseCase: MarcarPagamentoDespesaFixaUseCase
 ) : ViewModel() {
 
     private val hoje = Calendar.getInstance()
@@ -100,26 +104,13 @@ class DespesasFixasViewModel(
         val ym = _mes.value
         viewModelScope.launch {
             try {
-                val lancamento = Lancamento(
-                    descricao = despesa.nome,
-                    valor = valorPago,
-                    data = dataPagamento,
-                    tipo = TipoLancamento.DEBITO,
-                    tipoPagamento = TipoPagamento.OUTROS,
-                    categoriaId = despesa.categoriaId
-                )
-                val lancamentoId = lancamentoRepo.insert(lancamento)
-                pagamentoRepo.insert(
-                    PagamentoDespesaFixa(
-                        despesaFixaId = despesa.id,
-                        mes = ym.mes,
-                        ano = ym.ano,
-                        valorPago = valorPago,
-                        dataPagamento = dataPagamento,
-                        pago = true,
-                        comprovantePath = comprovantePath,
-                        lancamentoId = lancamentoId
-                    )
+                marcarPagamentoUseCase.executar(
+                    despesa         = despesa,
+                    mes             = ym.mes,
+                    ano             = ym.ano,
+                    valorPago       = valorPago,
+                    dataPagamento   = dataPagamento,
+                    comprovantePath = comprovantePath
                 )
                 _dialogMarcarPago.value = null
             } catch (e: Exception) {

@@ -15,13 +15,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import com.gastozen.data.model.Categoria
 import com.gastozen.data.repository.CategoriaRepository
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 // ViewModel
-class CategoriasViewModel(private val repo: CategoriaRepository) : ViewModel() {
+@HiltViewModel
+class CategoriasViewModel @Inject constructor(private val repo: CategoriaRepository) : ViewModel() {
     val categorias: StateFlow<List<Categoria>> = repo.getAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

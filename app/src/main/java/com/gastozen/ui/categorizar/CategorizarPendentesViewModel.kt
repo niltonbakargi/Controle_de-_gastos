@@ -6,12 +6,14 @@ import com.gastozen.data.model.Categoria
 import com.gastozen.data.model.Lancamento
 import com.gastozen.data.repository.CategoriaRepository
 import com.gastozen.data.repository.LancamentoRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 data class CategorizarState(
     val atual: Lancamento? = null,
@@ -21,7 +23,8 @@ data class CategorizarState(
     val concluido: Boolean = false
 )
 
-class CategorizarPendentesViewModel(
+@HiltViewModel
+class CategorizarPendentesViewModel @Inject constructor(
     private val lancamentoRepo: LancamentoRepository,
     private val categoriaRepo: CategoriaRepository
 ) : ViewModel() {
@@ -51,7 +54,7 @@ class CategorizarPendentesViewModel(
     fun categorizar(categoriaId: Long) {
         val lancamento = pendentes.getOrNull(_state.value.indexAtual) ?: return
         viewModelScope.launch {
-            lancamentoRepo.updateCategorizacao(lancamento.id, categoriaId, "CATEGORIZADO", "")
+            lancamentoRepo.categorizar(lancamento.id, categoriaId)
             avancar()
         }
     }
@@ -59,7 +62,7 @@ class CategorizarPendentesViewModel(
     fun adicionarItensManual(texto: String) {
         val lancamento = pendentes.getOrNull(_state.value.indexAtual) ?: return
         viewModelScope.launch {
-            lancamentoRepo.updateCategorizacao(lancamento.id, null, "CATEGORIZADO", texto)
+            lancamentoRepo.categorizarComObservacao(lancamento.id, texto)
             avancar()
         }
     }
@@ -67,7 +70,7 @@ class CategorizarPendentesViewModel(
     fun marcarDesconhecido() {
         val lancamento = pendentes.getOrNull(_state.value.indexAtual) ?: return
         viewModelScope.launch {
-            lancamentoRepo.updateCategorizacao(lancamento.id, null, "DESCONHECIDO", "")
+            lancamentoRepo.marcarDesconhecido(lancamento.id)
             avancar()
         }
     }

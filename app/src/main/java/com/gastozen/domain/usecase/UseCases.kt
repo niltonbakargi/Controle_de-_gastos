@@ -5,18 +5,6 @@ import com.gastozen.data.repository.*
 import com.gastozen.util.DateUtils
 import java.util.UUID
 
-class ObterDashboardUseCase(
-    private val lancamentoRepo: LancamentoRepository
-) {
-    fun resumo(inicio: Long, fim: Long) =
-        lancamentoRepo.getResumoMensal(inicio, fim, System.currentTimeMillis())
-
-    fun gastosPorCategoria(inicio: Long, fim: Long) =
-        lancamentoRepo.getGastosPorCategoria(inicio, fim)
-
-    fun ultimos10() = lancamentoRepo.getUltimos10()
-}
-
 class CriarLancamentoUseCase(
     private val lancamentoRepo: LancamentoRepository,
     private val produtoRepo: ProdutoCompradoRepository? = null
@@ -60,17 +48,21 @@ class CriarLancamentoUseCase(
 class ExcluirLancamentoUseCase(
     private val lancamentoRepo: LancamentoRepository
 ) {
-    suspend fun executar(id: Long) = lancamentoRepo.deleteById(id)
-}
-
-class ObterMetasUseCase(
-    private val categoriaRepo: CategoriaRepository,
-    private val lancamentoRepo: LancamentoRepository
-) {
-    fun categorias() = categoriaRepo.getAll()
-
-    fun gastoCategoria(categoriaId: Long, inicio: Long, fim: Long) =
-        lancamentoRepo.getGastoCategoriaMes(categoriaId, inicio, fim)
+    /**
+     * Exclui um lançamento. Se for TRANSFERENCIA, remove também o par vinculado
+     * pelo mesmo grupoParcela para evitar distorção de saldo.
+     */
+    suspend fun executar(id: Long) {
+        val lancamento = lancamentoRepo.getById(id) ?: return
+        if (lancamento.natureza == NaturezaLancamento.TRANSFERENCIA &&
+            lancamento.grupoParcela != null
+        ) {
+            lancamentoRepo.getByGrupoParcela(lancamento.grupoParcela)
+                .forEach { lancamentoRepo.deleteById(it.id) }
+        } else {
+            lancamentoRepo.deleteById(id)
+        }
+    }
 }
 
 class SalvarRegraCategoriaUseCase(
@@ -86,7 +78,7 @@ class SalvarRegraCategoriaUseCase(
         )
     }
 
-    suspend fun findCategoria(produto: String, ncm: String, regraRepo: RegraCategoriaRepository): Long? {
+    suspend fun findCategoria(produto: String, ncm: String): Long? {
         regraRepo.findByNcm(ncm)?.let { return it.categoriaId }
         produto.split(" ").forEach { palavra ->
             if (palavra.length >= 3) {
@@ -110,6 +102,47 @@ class ClassificarProdutoUseCase(
             palavraChave = produto.nome.split(" ").firstOrNull { it.length >= 3 },
             ncm = produto.ncm.takeIf { it.isNotBlank() },
             categoriaId = categoriaId
+        )
+    }
+}
+
+class MarcarPagamentoDespesaFixaUseCase(
+    private val lancamentoRepo: LancamentoRepository,
+    private val pagamentoRepo: PagamentoDespesaFixaRepository
+) {
+    /**
+     * Registra o pagamento de uma despesa fixa: cria o lançamento de saída e
+     * vincula ao registro de pagamento do mês, mantendo a lógica fora da UI.
+     */
+    suspend fun executar(
+        despesa: DespesaFixa,
+        mes: Int,
+        ano: Int,
+        valorPago: Double,
+        dataPagamento: Long,
+        comprovantePath: String? = null
+    ) {
+        val lancamentoId = lancamentoRepo.insert(
+            Lancamento(
+                descricao     = despesa.nome,
+                valor         = valorPago,
+                data          = dataPagamento,
+                tipo          = TipoLancamento.DEBITO,
+                tipoPagamento = TipoPagamento.OUTROS,
+                categoriaId   = despesa.categoriaId
+            )
+        )
+        pagamentoRepo.insert(
+            PagamentoDespesaFixa(
+                despesaFixaId   = despesa.id,
+                mes             = mes,
+                ano             = ano,
+                valorPago       = valorPago,
+                dataPagamento   = dataPagamento,
+                pago            = true,
+                comprovantePath = comprovantePath,
+                lancamentoId    = lancamentoId
+            )
         )
     }
 }

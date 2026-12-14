@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import com.gastozen.data.model.LancamentoComDetalhes
 import com.gastozen.data.model.TipoLancamento
 import com.gastozen.data.repository.LancamentoRepository
@@ -26,8 +28,9 @@ data class MesHistorico(val year: Int, val month: Int) {
     val label: String get() = DateUtils.formatMonth(DateUtils.startOfMonth(year, month))
 }
 
+@HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
-class HistoricoViewModel(private val lancamentoRepo: LancamentoRepository) : ViewModel() {
+class HistoricoViewModel @Inject constructor(private val lancamentoRepo: LancamentoRepository) : ViewModel() {
 
     // Last 6 months
     val meses: List<MesHistorico> = (0..5).map { offset ->

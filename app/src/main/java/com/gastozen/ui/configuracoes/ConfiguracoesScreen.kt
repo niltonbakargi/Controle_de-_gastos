@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import com.gastozen.data.repository.LancamentoRepository
 import com.gastozen.util.BackupManager
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +30,8 @@ sealed class ConfigUiState {
     data class ShareIntent(val intent: Intent) : ConfigUiState()
 }
 
-class ConfiguracoesViewModel(
+@HiltViewModel
+class ConfiguracoesViewModel @Inject constructor(
     private val lancamentoRepo: LancamentoRepository
 ) : ViewModel() {
 
@@ -57,7 +60,7 @@ class ConfiguracoesViewModel(
 
     fun limparTodos(context: android.content.Context) {
         viewModelScope.launch {
-            lancamentoRepo.deleteAll()
+            lancamentoRepo.limparParaReset()
             _uiState.value = ConfigUiState.Message("Todos os lançamentos foram excluídos.")
         }
     }

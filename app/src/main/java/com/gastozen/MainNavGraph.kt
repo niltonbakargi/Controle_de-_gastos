@@ -3,15 +3,18 @@ package com.gastozen
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
-import com.gastozen.ui.AppViewModelFactory
+import com.gastozen.util.ComprovanteContent
+import com.gastozen.util.PixRecibo
 import com.gastozen.ui.atividades.AtividadesScreen
 import com.gastozen.ui.atividades.AtividadesViewModel
 import com.gastozen.ui.atividades.AvaliacaoDiaScreen
@@ -20,25 +23,29 @@ import com.gastozen.ui.atividades.GraficoAvaliacaoScreen
 import com.gastozen.ui.cartoes.CartoesScreen
 import com.gastozen.ui.cartoes.CartoesViewModel
 import com.gastozen.ui.cartoes.FaturaScreen
+import com.gastozen.ui.cartoes.FaturaViewModel
 import com.gastozen.ui.categorias.CategoriasScreen
 import com.gastozen.ui.categorias.CategoriasViewModel
+import com.gastozen.ui.categorizar.CategorizarPendentesScreen
+import com.gastozen.ui.categorizar.CategorizarPendentesViewModel
+import com.gastozen.ui.comprovante.ReceberComprovanteScreen
+import com.gastozen.ui.comprovante.ReceberComprovanteViewModel
 import com.gastozen.ui.configuracoes.ConfiguracoesScreen
 import com.gastozen.ui.configuracoes.ConfiguracoesViewModel
 import com.gastozen.ui.dashboard.DashboardScreen
 import com.gastozen.ui.dashboard.DashboardViewModel
 import com.gastozen.ui.dashboard.GastosCategoriaScreen
-import com.gastozen.ui.historico.HistoricoScreen
-import com.gastozen.ui.historico.HistoricoViewModel
-import com.gastozen.ui.comprovante.ReceberComprovanteScreen
-import com.gastozen.ui.comprovante.ReceberComprovanteViewModel
-import com.gastozen.ui.categorizar.CategorizarPendentesScreen
-import com.gastozen.ui.categorizar.CategorizarPendentesViewModel
-import com.gastozen.ui.extrato.ImportarExtratoScreen
-import com.gastozen.ui.extrato.ImportarExtratoViewModel
-import com.gastozen.util.PendingOFX
+import com.gastozen.ui.dashboard.GastosCategoriaViewModel
 import com.gastozen.ui.despesasfixas.DespesasFixasScreen
 import com.gastozen.ui.despesasfixas.DespesasFixasViewModel
+import com.gastozen.ui.extrato.ImportarExtratoScreen
+import com.gastozen.ui.extrato.ImportarExtratoViewModel
+import com.gastozen.ui.historico.HistoricoScreen
+import com.gastozen.ui.historico.HistoricoViewModel
 import com.gastozen.ui.lancamento.ClassificarProdutosScreen
+import com.gastozen.ui.lancamento.ClassificarProdutosViewModel
+import com.gastozen.ui.lancamento.LancamentoDetalheScreen
+import com.gastozen.ui.lancamento.LancamentoDetalheViewModel
 import com.gastozen.ui.lancamento.LancamentoScreen
 import com.gastozen.ui.lancamento.LancamentoViewModel
 import com.gastozen.ui.lancamento.QrCodeScreen
@@ -57,93 +64,76 @@ object Routes {
     const val CLASSIFICAR_PRODUTOS   = "classificar_produtos/{lancamentoId}"
     const val GASTOS_CATEGORIA       = "gastos_categoria/{categoriaId}/{year}/{month}"
     const val RECEBER_COMPROVANTE    = "receber_comprovante"
-    const val IMPORTAR_EXTRATO       = "importar_extrato"
+    const val IMPORTAR_EXTRATO       = "importar_extrato?uri={uri}"
     const val DESPESAS_FIXAS         = "despesas_fixas"
     const val CARTOES                = "cartoes"
     const val FATURA                 = "fatura/{cartaoId}"
+    const val LANCAMENTO_DETALHE     = "lancamento/detalhe/{lancamentoId}"
+    const val CATEGORIZAR_PENDENTES  = "categorizar_pendentes"
+
+    // ── Atividades — grafo aninhado ───────────────────────────────────────────
+    /** Rota do nested-graph; é o destino que o bottom nav aponta. */
+    const val ATIVIDADES_GRAPH       = "atividades_graph"
     const val ATIVIDADES             = "atividades"
     const val CALENDARIO_ATIVIDADES  = "calendario_atividades"
     const val AVALIACAO_DIA          = "avaliacao_dia"
     const val GRAFICO_AVALIACAO      = "grafico_avaliacao"
-    const val CATEGORIZAR_PENDENTES  = "categorizar_pendentes"
 
     fun classificarProdutos(lancamentoId: Long) = "classificar_produtos/$lancamentoId"
     fun fatura(cartaoId: Long) = "fatura/$cartaoId"
     fun gastosCategoria(categoriaId: Long, year: Int, month: Int) =
         "gastos_categoria/$categoriaId/$year/$month"
+    fun lancamentoDetalhe(lancamentoId: Long) = "lancamento/detalhe/$lancamentoId"
+    fun importarExtrato(uri: android.net.Uri) =
+        "importar_extrato?uri=${android.net.Uri.encode(uri.toString())}"
+
+    /** Todas as rotas pertencentes ao grafo de Atividades. */
+    val atividadesRoutes = setOf(ATIVIDADES, CALENDARIO_ATIVIDADES, AVALIACAO_DIA, GRAFICO_AVALIACAO)
 }
 
 @Composable
 fun MainNavGraph(
     navController: NavHostController,
-    factory: AppViewModelFactory,
+    pendingPixRecibo: PixRecibo?,
+    onPixConsumed: () -> Unit,
+    pendingComprovanteContent: ComprovanteContent?,
+    onComprovanteConsumed: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     NavHost(
         navController = navController,
-        startDestination = Routes.ATIVIDADES,
+        startDestination = Routes.DASHBOARD,   // finance app — começa no dashboard
         modifier = modifier
     ) {
-        composable(Routes.ATIVIDADES) {
-            val vm: AtividadesViewModel = viewModel(factory = factory)
-            AtividadesScreen(
-                viewModel = vm,
-                onCalendario = { navController.navigate(Routes.CALENDARIO_ATIVIDADES) },
-                onAvaliacao = { navController.navigate(Routes.AVALIACAO_DIA) },
-                onGastos = { navController.navigate(Routes.DASHBOARD) },
-                onGraficoAvaliacao = { navController.navigate(Routes.GRAFICO_AVALIACAO) }
-            )
-        }
-
-        composable(Routes.CALENDARIO_ATIVIDADES) {
-            val vm: AtividadesViewModel = viewModel(factory = factory)
-            CalendarioAtividadesScreen(
-                viewModel = vm,
-                onBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(Routes.AVALIACAO_DIA) {
-            val vm: AtividadesViewModel = viewModel(factory = factory)
-            AvaliacaoDiaScreen(
-                viewModel = vm,
-                onBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(Routes.GRAFICO_AVALIACAO) {
-            val vm: AtividadesViewModel = viewModel(factory = factory)
-            GraficoAvaliacaoScreen(
-                viewModel = vm,
-                onBack = { navController.popBackStack() }
-            )
-        }
-
+        // ── Dashboard ─────────────────────────────────────────────────────────
         composable(Routes.DASHBOARD) {
-            val vm: DashboardViewModel = viewModel(factory = factory)
+            val vm: DashboardViewModel = hiltViewModel()
             val extratoLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.OpenDocument()
             ) { uri ->
-                uri?.let {
-                    PendingOFX.set(it)
-                    navController.navigate(Routes.IMPORTAR_EXTRATO)
-                }
+                uri?.let { navController.navigate(Routes.importarExtrato(it)) }
             }
             DashboardScreen(
                 viewModel = vm,
                 onNovoLancamento = { navController.navigate(Routes.NOVO_LANCAMENTO) },
-                onVerLancamento = { },
+                onVerLancamento = { id -> navController.navigate(Routes.lancamentoDetalhe(id)) },
                 onQrCode = { navController.navigate(Routes.QR_CODE) },
                 onProdutosComprados = { navController.navigate(Routes.PRODUTOS_COMPRADOS) },
                 onCategoria = { catId, year, month ->
                     navController.navigate(Routes.gastosCategoria(catId, year, month))
                 },
-                onImportarExtrato = { extratoLauncher.launch(arrayOf("*/*")) }
+                onImportarExtrato = { extratoLauncher.launch(arrayOf("*/*")) },
+                onConfiguracoes = { navController.navigate(Routes.CONFIGURACOES) }
             )
         }
 
+        // ── Lançamentos ───────────────────────────────────────────────────────
         composable(Routes.NOVO_LANCAMENTO) {
-            val vm: LancamentoViewModel = viewModel(factory = factory)
+            val pix = pendingPixRecibo
+            val vm = hiltViewModel<LancamentoViewModel, LancamentoViewModel.Factory> { factory ->
+                factory.create(pix)
+            }
+            LaunchedEffect(Unit) { onPixConsumed() }
             LancamentoScreen(
                 viewModel = vm,
                 onBack = { navController.popBackStack() }
@@ -151,7 +141,7 @@ fun MainNavGraph(
         }
 
         composable(Routes.QR_CODE) {
-            val vm: QrCodeViewModel = viewModel(factory = factory)
+            val vm: QrCodeViewModel = hiltViewModel()
             QrCodeScreen(
                 viewModel = vm,
                 onBack = { navController.popBackStack() },
@@ -169,7 +159,9 @@ fun MainNavGraph(
             arguments = listOf(navArgument("lancamentoId") { type = NavType.LongType })
         ) { backStack ->
             val lancamentoId = backStack.arguments?.getLong("lancamentoId") ?: return@composable
-            val vm = remember(lancamentoId) { factory.criarClassificarProdutosViewModel(lancamentoId) }
+            val vm = hiltViewModel<ClassificarProdutosViewModel, ClassificarProdutosViewModel.Factory> { factory ->
+                factory.create(lancamentoId)
+            }
             ClassificarProdutosScreen(
                 viewModel = vm,
                 onConcluido = {
@@ -177,6 +169,29 @@ fun MainNavGraph(
                         popUpTo(Routes.DASHBOARD) { inclusive = true }
                     }
                 }
+            )
+        }
+
+        composable(
+            route = Routes.LANCAMENTO_DETALHE,
+            arguments = listOf(navArgument("lancamentoId") { type = NavType.LongType })
+        ) { backStack ->
+            val lancamentoId = backStack.arguments?.getLong("lancamentoId") ?: return@composable
+            val vm = hiltViewModel<LancamentoDetalheViewModel, LancamentoDetalheViewModel.Factory> { factory ->
+                factory.create(lancamentoId)
+            }
+            LancamentoDetalheScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        // ── Categorias & gastos ───────────────────────────────────────────────
+        composable(Routes.CATEGORIAS) {
+            val vm: CategoriasViewModel = hiltViewModel()
+            CategoriasScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() }
             )
         }
 
@@ -191,42 +206,39 @@ fun MainNavGraph(
             val categoriaId = backStack.arguments?.getLong("categoriaId") ?: return@composable
             val year        = backStack.arguments?.getInt("year")         ?: return@composable
             val month       = backStack.arguments?.getInt("month")        ?: return@composable
-            val vm = remember(categoriaId, year, month) {
-                factory.criarGastosCategoriaViewModel(categoriaId, year, month)
+            val vm = hiltViewModel<GastosCategoriaViewModel, GastosCategoriaViewModel.Factory> { factory ->
+                factory.create(categoriaId, year, month)
             }
             GastosCategoriaScreen(
                 viewModel = vm,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onVerLancamento = { id -> navController.navigate(Routes.lancamentoDetalhe(id)) }
             )
         }
 
-        composable(Routes.PRODUTOS_COMPRADOS) {
-            val vm: ProdutosCompradosViewModel = viewModel(factory = factory)
-            ProdutosCompradosScreen(
-                viewModel = vm,
-                onBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(Routes.CATEGORIAS) {
-            val vm: CategoriasViewModel = viewModel(factory = factory)
-            CategoriasScreen(
-                viewModel = vm,
-                onBack = { navController.popBackStack() }
-            )
-        }
-
+        // ── Histórico ─────────────────────────────────────────────────────────
         composable(Routes.HISTORICO) {
-            val vm: HistoricoViewModel = viewModel(factory = factory)
+            val vm: HistoricoViewModel = hiltViewModel()
             HistoricoScreen(
                 viewModel = vm,
                 onBack = { navController.popBackStack() },
-                onVerLancamento = { }
+                onVerLancamento = { id -> navController.navigate(Routes.lancamentoDetalhe(id)) }
             )
         }
 
+        // ── Produtos ──────────────────────────────────────────────────────────
+        composable(Routes.PRODUTOS_COMPRADOS) {
+            val vm: ProdutosCompradosViewModel = hiltViewModel()
+            ProdutosCompradosScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() },
+                onVerLancamento = { id -> navController.navigate(Routes.lancamentoDetalhe(id)) }
+            )
+        }
+
+        // ── Configurações ─────────────────────────────────────────────────────
         composable(Routes.CONFIGURACOES) {
-            val vm: ConfiguracoesViewModel = viewModel(factory = factory)
+            val vm: ConfiguracoesViewModel = hiltViewModel()
             ConfiguracoesScreen(
                 viewModel = vm,
                 onBack = { navController.popBackStack() },
@@ -234,16 +246,31 @@ fun MainNavGraph(
             )
         }
 
+        // ── Comprovante & extrato ─────────────────────────────────────────────
         composable(Routes.RECEBER_COMPROVANTE) {
-            val vm: ReceberComprovanteViewModel = viewModel(factory = factory)
+            val content = pendingComprovanteContent
+            val vm = hiltViewModel<ReceberComprovanteViewModel, ReceberComprovanteViewModel.Factory> { factory ->
+                factory.create(content)
+            }
+            LaunchedEffect(Unit) { onComprovanteConsumed() }
             ReceberComprovanteScreen(
                 viewModel = vm,
                 onBack = { navController.popBackStack() }
             )
         }
 
-        composable(Routes.IMPORTAR_EXTRATO) {
-            val vm: ImportarExtratoViewModel = viewModel(factory = factory)
+        composable(
+            route = Routes.IMPORTAR_EXTRATO,
+            arguments = listOf(navArgument("uri") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            })
+        ) { backStack ->
+            val uriString = backStack.arguments?.getString("uri")
+            val vm = hiltViewModel<ImportarExtratoViewModel, ImportarExtratoViewModel.Factory> { factory ->
+                factory.create(uriString)
+            }
             ImportarExtratoScreen(
                 viewModel = vm,
                 onBack = { navController.popBackStack() },
@@ -256,7 +283,7 @@ fun MainNavGraph(
         }
 
         composable(Routes.CATEGORIZAR_PENDENTES) {
-            val vm: CategorizarPendentesViewModel = viewModel(factory = factory)
+            val vm: CategorizarPendentesViewModel = hiltViewModel()
             CategorizarPendentesScreen(
                 viewModel = vm,
                 onConcluido = {
@@ -267,8 +294,9 @@ fun MainNavGraph(
             )
         }
 
+        // ── Despesas fixas & cartões ──────────────────────────────────────────
         composable(Routes.DESPESAS_FIXAS) {
-            val vm: DespesasFixasViewModel = viewModel(factory = factory)
+            val vm: DespesasFixasViewModel = hiltViewModel()
             DespesasFixasScreen(
                 viewModel = vm,
                 onBack = { navController.popBackStack() }
@@ -276,7 +304,7 @@ fun MainNavGraph(
         }
 
         composable(Routes.CARTOES) {
-            val vm: CartoesViewModel = viewModel(factory = factory)
+            val vm: CartoesViewModel = hiltViewModel()
             CartoesScreen(
                 viewModel = vm,
                 onCartao = { cartaoId -> navController.navigate(Routes.fatura(cartaoId)) },
@@ -289,11 +317,69 @@ fun MainNavGraph(
             arguments = listOf(navArgument("cartaoId") { type = NavType.LongType })
         ) { backStack ->
             val cartaoId = backStack.arguments?.getLong("cartaoId") ?: return@composable
-            val vm = remember(cartaoId) { factory.criarFaturaViewModel(cartaoId) }
+            val vm = hiltViewModel<FaturaViewModel, FaturaViewModel.Factory> { factory ->
+                factory.create(cartaoId)
+            }
             FaturaScreen(
                 viewModel = vm,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onVerLancamento = { id -> navController.navigate(Routes.lancamentoDetalhe(id)) }
             )
+        }
+
+        // ── Atividades — grafo aninhado ───────────────────────────────────────
+        // AtividadesViewModel é escopo do grafo: todas as 4 telas compartilham a
+        // mesma instância enquanto o grafo estiver no back stack.
+        navigation(
+            route = Routes.ATIVIDADES_GRAPH,
+            startDestination = Routes.ATIVIDADES
+        ) {
+            composable(Routes.ATIVIDADES) { backStack ->
+                val graphEntry = remember(backStack) {
+                    navController.getBackStackEntry(Routes.ATIVIDADES_GRAPH)
+                }
+                val vm: AtividadesViewModel = hiltViewModel(graphEntry)
+                AtividadesScreen(
+                    viewModel = vm,
+                    onCalendario = { navController.navigate(Routes.CALENDARIO_ATIVIDADES) },
+                    onAvaliacao = { navController.navigate(Routes.AVALIACAO_DIA) },
+                    onGastos = { navController.navigate(Routes.DASHBOARD) },
+                    onGraficoAvaliacao = { navController.navigate(Routes.GRAFICO_AVALIACAO) }
+                )
+            }
+
+            composable(Routes.CALENDARIO_ATIVIDADES) { backStack ->
+                val graphEntry = remember(backStack) {
+                    navController.getBackStackEntry(Routes.ATIVIDADES_GRAPH)
+                }
+                val vm: AtividadesViewModel = hiltViewModel(graphEntry)
+                CalendarioAtividadesScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Routes.AVALIACAO_DIA) { backStack ->
+                val graphEntry = remember(backStack) {
+                    navController.getBackStackEntry(Routes.ATIVIDADES_GRAPH)
+                }
+                val vm: AtividadesViewModel = hiltViewModel(graphEntry)
+                AvaliacaoDiaScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(Routes.GRAFICO_AVALIACAO) { backStack ->
+                val graphEntry = remember(backStack) {
+                    navController.getBackStackEntry(Routes.ATIVIDADES_GRAPH)
+                }
+                val vm: AtividadesViewModel = hiltViewModel(graphEntry)
+                GraficoAvaliacaoScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() }
+                )
+            }
         }
     }
 }

@@ -2,6 +2,8 @@ package com.gastozen.ui.cartoes
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import com.gastozen.data.model.*
 import com.gastozen.data.repository.*
 import com.gastozen.util.FaturaUtils
@@ -15,7 +17,8 @@ data class CartaoComFatura(
     val faturaMes: Int
 )
 
-class CartoesViewModel(
+@HiltViewModel
+class CartoesViewModel @Inject constructor(
     private val cartaoRepo: CartaoCreditoRepository,
     private val lancamentoRepo: LancamentoRepository,
     private val pagamentoRepo: PagamentoFaturaRepository

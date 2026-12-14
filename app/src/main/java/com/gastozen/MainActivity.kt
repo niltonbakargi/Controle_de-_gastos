@@ -13,43 +13,36 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.gastozen.data.db.AppDatabase
-import com.gastozen.ui.AppViewModelFactory
 import com.gastozen.ui.theme.GastoZenTheme
+import com.gastozen.util.ComprovanteContent
 import com.gastozen.util.NotificationHelper
-import com.gastozen.util.PendingComprovante
-import com.gastozen.util.PendingOFX
-import com.gastozen.util.PendingPix
+import com.gastozen.util.PixRecibo
 import com.gastozen.util.PixReceiptParser
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    private lateinit var factory: AppViewModelFactory
-
-    // Flags observáveis pelo Compose — garantem recomposição via onNewIntent também
-    private var pixPendente by mutableStateOf(false)
-    private var comprovantePendente by mutableStateOf(false)
-    private var ofxPendente by mutableStateOf(false)
+    // Estado observável pelo Compose — garante recomposição via onNewIntent também
+    private var pendingOfxUri           by mutableStateOf<android.net.Uri?>(null)
+    private var pendingPixRecibo        by mutableStateOf<PixRecibo?>(null)
+    private var pendingComprovanteContent by mutableStateOf<ComprovanteContent?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val db = AppDatabase.getInstance(this)
-        factory = AppViewModelFactory(db, application)
         NotificationHelper.createChannels(this)
-
         handleIncomingIntent(intent)
 
         setContent {
             GastoZenTheme {
                 GastoZenApp(
-                    factory = factory,
-                    pixPendente = pixPendente,
-                    onPixHandled = { pixPendente = false },
-                    comprovantePendente = comprovantePendente,
-                    onComprovanteHandled = { comprovantePendente = false },
-                    ofxPendente = ofxPendente,
-                    onOfxHandled = { ofxPendente = false }
+                    pendingOfxUri = pendingOfxUri,
+                    onOfxHandled = { pendingOfxUri = null },
+                    pendingPixRecibo = pendingPixRecibo,
+                    onPixHandled = { pendingPixRecibo = null },
+                    pendingComprovanteContent = pendingComprovanteContent,
+                    onComprovanteHandled = { pendingComprovanteContent = null }
                 )
             }
         }
@@ -68,46 +61,35 @@ class MainActivity : ComponentActivity() {
             action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true -> {
                 @Suppress("DEPRECATION")
                 val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
-                PendingComprovante.set(PendingComprovante.Content.Imagem(uri))
-                comprovantePendente = true
+                pendingComprovanteContent = ComprovanteContent.Imagem(uri)
             }
             // PDF → fatura de cartão (importar lançamentos)
             action == Intent.ACTION_SEND && intent.type == "application/pdf" -> {
                 @Suppress("DEPRECATION")
                 val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
-                PendingOFX.set(uri)
-                ofxPendente = true
+                pendingOfxUri = uri
             }
             // Arquivo com EXTRA_STREAM → verifica extensão .csv ou .ofx
             action == Intent.ACTION_SEND && intent.hasExtra(Intent.EXTRA_STREAM) -> {
                 @Suppress("DEPRECATION")
                 val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
-                if (isArquivoExtrato(uri)) {
-                    PendingOFX.set(uri)
-                    ofxPendente = true
-                }
+                if (isArquivoExtrato(uri)) pendingOfxUri = uri
                 // extensão desconhecida → ignora silenciosamente
             }
             // Texto puro (sem stream) → tenta PIX
             action == Intent.ACTION_SEND && intent.type == "text/plain" -> {
                 val texto = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
-                val recibo = PixReceiptParser.parse(texto) ?: return
-                PendingPix.set(recibo)
-                pixPendente = true
+                pendingPixRecibo = PixReceiptParser.parse(texto) ?: return
             }
             // Abrir arquivo diretamente (VIEW) → verifica extensão
             action == Intent.ACTION_VIEW -> {
                 val uri = intent.data ?: return
-                if (isArquivoExtrato(uri)) {
-                    PendingOFX.set(uri)
-                    ofxPendente = true
-                }
+                if (isArquivoExtrato(uri)) pendingOfxUri = uri
             }
         }
     }
 
     private fun isArquivoExtrato(uri: android.net.Uri): Boolean {
-        // Tenta pelo nome do arquivo via ContentResolver
         val nome = try {
             val cursor = contentResolver.query(uri, null, null, null, null)
             cursor?.use {
@@ -115,7 +97,7 @@ class MainActivity : ComponentActivity() {
                 if (it.moveToFirst() && idx >= 0) it.getString(idx) else null
             }
         } catch (_: Exception) { null }
-            ?: uri.lastPathSegment   // fallback para o path
+            ?: uri.lastPathSegment
             ?: return false
         return nome.lowercase().let { it.endsWith(".csv") || it.endsWith(".ofx") }
     }
@@ -124,48 +106,51 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GastoZenApp(
-    factory: AppViewModelFactory,
-    pixPendente: Boolean,
+    pendingOfxUri: android.net.Uri?,
+    onOfxHandled: () -> Unit,
+    pendingPixRecibo: PixRecibo?,
     onPixHandled: () -> Unit,
-    comprovantePendente: Boolean,
-    onComprovanteHandled: () -> Unit,
-    ofxPendente: Boolean,
-    onOfxHandled: () -> Unit
+    pendingComprovanteContent: ComprovanteContent?,
+    onComprovanteHandled: () -> Unit
 ) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
 
+    // Atividades_Graph aponta para o grafo aninhado; ao navegar para ele o
+    // NavController abre o startDestination (Routes.ATIVIDADES).
     val bottomItems = listOf(
-        Triple(Routes.DASHBOARD,      Icons.Default.Home,        "Início"),
-        Triple(Routes.HISTORICO,      Icons.Default.History,     "Histórico"),
-        Triple(Routes.CARTOES,        Icons.Default.CreditCard,  "Cartões"),
-        Triple(Routes.DESPESAS_FIXAS, Icons.Default.Receipt,     "Fixas"),
-        Triple(Routes.CONFIGURACOES,  Icons.Default.Settings,    "Config")
+        Triple(Routes.DASHBOARD,       Icons.Default.Home,         "Início"),
+        Triple(Routes.HISTORICO,       Icons.Default.History,      "Histórico"),
+        Triple(Routes.CARTOES,         Icons.Default.CreditCard,   "Cartões"),
+        Triple(Routes.DESPESAS_FIXAS,  Icons.Default.Receipt,      "Fixas"),
+        Triple(Routes.ATIVIDADES_GRAPH, Icons.Default.CheckCircle, "Tarefas")
     )
 
-    val showBottomBar = currentRoute in bottomItems.map { it.first }
+    // Mostra a barra também em qualquer sub-tela do grafo de Atividades
+    val showBottomBar = currentRoute in bottomItems.map { it.first } ||
+            currentRoute in Routes.atividadesRoutes
 
-    // Navega para o lançamento assim que houver PIX pendente
-    LaunchedEffect(pixPendente) {
-        if (pixPendente) {
+    // Navega para o lançamento assim que houver PIX pendente.
+    // NÃO chama onPixHandled() aqui — a limpeza acontece dentro de MainNavGraph
+    // após o remember { criarLancamentoViewModelComPix(pix) } já ter capturado o valor.
+    LaunchedEffect(pendingPixRecibo) {
+        if (pendingPixRecibo != null) {
             navController.navigate(Routes.NOVO_LANCAMENTO)
-            onPixHandled()
         }
     }
 
-    // Navega para a tela de comprovante (imagem/PDF)
-    LaunchedEffect(comprovantePendente) {
-        if (comprovantePendente) {
+    // Idem para comprovante.
+    LaunchedEffect(pendingComprovanteContent) {
+        if (pendingComprovanteContent != null) {
             navController.navigate(Routes.RECEBER_COMPROVANTE)
-            onComprovanteHandled()
         }
     }
 
-    // Navega para importação de extrato OFX
-    LaunchedEffect(ofxPendente) {
-        if (ofxPendente) {
-            navController.navigate(Routes.IMPORTAR_EXTRATO)
+    // Navega para importação de extrato OFX/CSV/PDF
+    LaunchedEffect(pendingOfxUri) {
+        pendingOfxUri?.let { uri ->
+            navController.navigate(Routes.importarExtrato(uri))
             onOfxHandled()
         }
     }
@@ -176,8 +161,13 @@ fun GastoZenApp(
             if (showBottomBar) {
                 NavigationBar {
                     bottomItems.forEach { (route, icon, label) ->
+                        val selected = if (route == Routes.ATIVIDADES_GRAPH) {
+                            currentRoute in Routes.atividadesRoutes
+                        } else {
+                            currentRoute == route
+                        }
                         NavigationBarItem(
-                            selected = currentRoute == route,
+                            selected = selected,
                             onClick = {
                                 navController.navigate(route) {
                                     popUpTo(Routes.DASHBOARD) { saveState = true }
@@ -195,7 +185,10 @@ fun GastoZenApp(
     ) { innerPadding ->
         MainNavGraph(
             navController = navController,
-            factory = factory,
+            pendingPixRecibo = pendingPixRecibo,
+            onPixConsumed = onPixHandled,
+            pendingComprovanteContent = pendingComprovanteContent,
+            onComprovanteConsumed = onComprovanteHandled,
             modifier = Modifier.padding(innerPadding)
         )
     }

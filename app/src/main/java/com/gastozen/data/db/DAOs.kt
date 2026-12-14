@@ -2,6 +2,7 @@ package com.gastozen.data.db
 
 import androidx.room.*
 import com.gastozen.data.model.*
+import com.gastozen.data.model.StatusCategorizacao
 import kotlinx.coroutines.flow.Flow
 
 // ── ContaDao ───────────────────────────────────────────────────────────────────
@@ -84,6 +85,10 @@ interface LancamentoDao {
     """)
     fun getUltimos10(): Flow<List<LancamentoComDetalhes>>
 
+    /**
+     * Gastos por categoria no período.
+     * Exclui TRANSFERENCIA para não inflar os totais com movimentações internas.
+     */
     @Query("""
         SELECT cat.id as categoriaId, cat.nome as categoriaNome,
                cat.corHex as categoriaCorHex, cat.icone as categoriaIcone,
@@ -94,6 +99,8 @@ interface LancamentoDao {
             WHERE l.categoriaId IS NOT NULL
               AND l.data BETWEEN :dataInicio AND :dataFim
               AND l.tipo IN ('DEBITO', 'CREDITO')
+              AND l.natureza != 'TRANSFERENCIA'
+              AND l.nfeCnpj IS NULL
             UNION ALL
             SELECT pc.categoriaId AS cid, pc.valorTotal AS gasto
             FROM produtos_comprados pc
@@ -106,13 +113,31 @@ interface LancamentoDao {
     """)
     fun getGastosPorCategoria(dataInicio: Long, dataFim: Long): Flow<List<GastoPorCategoria>>
 
+    /**
+     * Resumo financeiro mensal com separação por natureza.
+     * Transferências são excluídas (cancelam-se no saldo total).
+     */
     @Query("""
         SELECT
-            COALESCE(SUM(CASE WHEN tipo = 'RECEITA' THEN valor ELSE 0 END), 0) as totalReceitas,
-            COALESCE(SUM(CASE WHEN tipo IN ('DEBITO','CREDITO') THEN valor ELSE 0 END), 0) as totalDespesas,
-            COALESCE(SUM(CASE WHEN dataVencimento > :agora AND tipo = 'CREDITO' THEN valor ELSE 0 END), 0) as totalAVencer
+            COALESCE(SUM(CASE WHEN tipo = 'RECEITA'
+                              AND natureza = 'NORMAL'
+                              THEN valor ELSE 0 END), 0) as totalReceitas,
+            COALESCE(SUM(CASE WHEN tipo IN ('DEBITO','CREDITO')
+                              AND natureza = 'NORMAL'
+                              THEN valor ELSE 0 END), 0) as totalDespesas,
+            COALESCE(SUM(CASE WHEN natureza = 'IMPOSTO'
+                              THEN valor ELSE 0 END), 0) as totalImpostos,
+            COALESCE(SUM(CASE WHEN natureza = 'EMPRESTIMO_PAGO'
+                              THEN valor ELSE 0 END), 0) as totalEmprestimosPagos,
+            COALESCE(SUM(CASE WHEN natureza = 'EMPRESTIMO_RECEBIDO'
+                              THEN valor ELSE 0 END), 0) as totalEmprestimosRecebidos,
+            COALESCE(SUM(CASE WHEN dataVencimento > :agora
+                              AND tipo = 'CREDITO'
+                              AND natureza = 'NORMAL'
+                              THEN valor ELSE 0 END), 0) as totalAVencer
         FROM lancamentos
         WHERE data BETWEEN :dataInicio AND :dataFim
+          AND natureza != 'TRANSFERENCIA'
     """)
     fun getResumoMensal(dataInicio: Long, dataFim: Long, agora: Long): Flow<ResumoMensal>
 
@@ -122,6 +147,7 @@ interface LancamentoDao {
         WHERE categoriaId = :categoriaId
           AND data BETWEEN :dataInicio AND :dataFim
           AND tipo IN ('DEBITO', 'CREDITO')
+          AND natureza != 'TRANSFERENCIA'
     """)
     fun getGastoCategoriaMes(categoriaId: Long, dataInicio: Long, dataFim: Long): Flow<Double>
 
@@ -138,6 +164,40 @@ interface LancamentoDao {
 
     @Query("SELECT COALESCE(SUM(valor), 0) FROM lancamentos WHERE cartaoId = :cartaoId AND faturaAno = :ano AND faturaMes = :mes")
     fun getTotalFatura(cartaoId: Long, ano: Int, mes: Int): Flow<Double>
+
+    /**
+     * Saldo acumulado de todas as contas até a data [ate] (inclusive).
+     * Transferências são naturalmente canceladas (DEBITO de A + RECEITA de B = zero líquido).
+     * Usa FROM contas para garantir retorno mesmo sem lançamentos.
+     */
+    @Query("""
+        SELECT COALESCE(SUM(c.saldoInicial), 0.0) +
+               COALESCE(
+                   (SELECT SUM(CASE WHEN tipo = 'RECEITA' THEN valor ELSE -valor END)
+                    FROM lancamentos WHERE data <= :ate),
+                   0.0)
+        FROM contas c
+    """)
+    fun getSaldoAcumuladoTotal(ate: Long): Flow<Double>
+
+    /**
+     * Saldo individual de cada conta até a data [ate].
+     * Retorna uma linha por conta, incluindo contas sem lançamentos (LEFT JOIN).
+     */
+    @Query("""
+        SELECT
+            c.id      as contaId,
+            c.nome    as contaNome,
+            c.tipo    as tipo,
+            c.saldoInicial as saldoInicial,
+            COALESCE(SUM(CASE WHEN l.tipo = 'RECEITA'            THEN l.valor ELSE 0 END), 0) as totalEntradas,
+            COALESCE(SUM(CASE WHEN l.tipo IN ('DEBITO','CREDITO') THEN l.valor ELSE 0 END), 0) as totalSaidas
+        FROM contas c
+        LEFT JOIN lancamentos l ON l.contaId = c.id AND l.data <= :ate
+        GROUP BY c.id
+        ORDER BY c.nome ASC
+    """)
+    fun getSaldosPorConta(ate: Long): Flow<List<SaldoConta>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(lancamento: Lancamento): Long
@@ -177,6 +237,9 @@ interface LancamentoDao {
     @Query("SELECT * FROM lancamentos WHERE id = :id")
     suspend fun getById(id: Long): Lancamento?
 
+    @Query("SELECT * FROM lancamentos WHERE grupoParcela = :grupoParcela")
+    suspend fun getByGrupoParcela(grupoParcela: String): List<Lancamento>
+
     @Query("SELECT * FROM lancamentos WHERE statusCategorizacao = 'PENDENTE' ORDER BY data DESC")
     suspend fun getPendentes(): List<Lancamento>
 
@@ -188,7 +251,7 @@ interface LancamentoDao {
         SET categoriaId = :categoriaId, statusCategorizacao = :status, observacao = :obs
         WHERE id = :id
     """)
-    suspend fun updateCategorizacao(id: Long, categoriaId: Long?, status: String, obs: String)
+    suspend fun updateCategorizacao(id: Long, categoriaId: Long?, status: StatusCategorizacao, obs: String)
 
     @Query("""
         SELECT l.*, c.nome as contaNome, cat.nome as categoriaNome,
@@ -247,6 +310,27 @@ interface ProdutoCompradoDao {
         categoriaId: Long, dataInicio: Long, dataFim: Long
     ): Flow<List<ProdutoCompradoComDetalhes>>
 
+    /**
+     * Produtos do período enriquecidos com nfeCnpj e descricao do lancamento pai.
+     * Usado pelo dashboard de produtos (agrupamento por loja, ranking).
+     */
+    @Query("""
+        SELECT
+            pc.id, pc.lancamentoId, pc.nome, pc.ncm, pc.quantidade,
+            pc.valorUnitario, pc.valorTotal, pc.categoriaId, pc.data,
+            cat.nome   as categoriaNome,
+            cat.corHex as categoriaCorHex,
+            cat.icone  as categoriaIcone,
+            l.nfeCnpj  as nfeCnpj,
+            l.descricao as lojaDescricao
+        FROM produtos_comprados pc
+        LEFT JOIN categorias cat ON pc.categoriaId = cat.id
+        LEFT JOIN lancamentos l  ON pc.lancamentoId = l.id
+        WHERE pc.data BETWEEN :dataInicio AND :dataFim
+        ORDER BY pc.data DESC, pc.nome ASC
+    """)
+    fun getByPeriodoComLoja(dataInicio: Long, dataFim: Long): Flow<List<ProdutoComLoja>>
+
     @Query("UPDATE produtos_comprados SET categoriaId = :categoriaId WHERE id = :id")
     suspend fun updateCategoria(id: Long, categoriaId: Long)
 
@@ -254,7 +338,7 @@ interface ProdutoCompradoDao {
     suspend fun deleteByLancamento(lancamentoId: Long)
 }
 
-// ── DespesaFixaDao ────────────────────────────────────────────────────────────
+// ── DespesaFixaDao ─────────────────────────────────────────────────────────────
 @Dao
 interface DespesaFixaDao {
     @Query("SELECT * FROM despesas_fixas WHERE ativa = 1 ORDER BY diaVencimento ASC")
@@ -311,7 +395,7 @@ interface CartaoCreditoDao {
     suspend fun delete(c: CartaoCredito)
 }
 
-// ── PagamentoFaturaDao ────────────────────────────────────────────────────────
+// ── PagamentoFaturaDao ─────────────────────────────────────────────────────────
 @Dao
 interface PagamentoFaturaDao {
     @Query("SELECT * FROM pagamentos_fatura WHERE cartaoId = :cartaoId AND faturaAno = :ano AND faturaMes = :mes LIMIT 1")
@@ -325,6 +409,31 @@ interface PagamentoFaturaDao {
 
     @Query("DELETE FROM pagamentos_fatura WHERE id = :id")
     suspend fun deleteById(id: Long)
+}
+
+// ── EmprestimoDao ──────────────────────────────────────────────────────────────
+@Dao
+interface EmprestimoDao {
+    @Query("SELECT * FROM emprestimos ORDER BY dataInicio DESC")
+    fun getAll(): Flow<List<Emprestimo>>
+
+    @Query("SELECT * FROM emprestimos WHERE ativo = 1 ORDER BY dataInicio DESC")
+    fun getAtivos(): Flow<List<Emprestimo>>
+
+    @Query("SELECT * FROM emprestimos WHERE id = :id")
+    suspend fun getById(id: Long): Emprestimo?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(e: Emprestimo): Long
+
+    @Update
+    suspend fun update(e: Emprestimo)
+
+    @Query("UPDATE emprestimos SET parcelasPagas = parcelasPagas + 1 WHERE id = :id")
+    suspend fun incrementarParcelasPagas(id: Long)
+
+    @Delete
+    suspend fun delete(e: Emprestimo)
 }
 
 // ── RegraCategoriaDao ──────────────────────────────────────────────────────────
@@ -348,4 +457,3 @@ interface RegraCategoriaDao {
     @Query("DELETE FROM regras_categoria WHERE categoriaId = :categoriaId")
     suspend fun deleteByCategoriaId(categoriaId: Long)
 }
-

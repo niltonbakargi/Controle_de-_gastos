@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gastozen.data.model.Categoria
 import com.gastozen.data.model.CartaoCredito
 import com.gastozen.data.model.Conta
+import com.gastozen.data.model.NaturezaLancamento
 import com.gastozen.data.model.TipoLancamento
 import com.gastozen.data.model.TipoPagamento
 import com.gastozen.util.DateUtils
@@ -105,14 +106,25 @@ fun LancamentoScreen(
             // Tipo
             TipoSelector(selected = form.tipo, onSelect = viewModel::updateTipo)
 
-            // Forma de pagamento
-            TipoPagamentoSelector(
-                selected = form.tipoPagamento,
-                onSelect = viewModel::updateTipoPagamento
+            // Classificação (natureza)
+            NaturezaSelector(
+                tipo = form.tipo,
+                selected = form.natureza,
+                onSelect = viewModel::updateNatureza
             )
 
+            val isTransferencia = form.natureza == NaturezaLancamento.TRANSFERENCIA
+
+            // Forma de pagamento (oculto em transferência)
+            if (!isTransferencia) {
+                TipoPagamentoSelector(
+                    selected = form.tipoPagamento,
+                    onSelect = viewModel::updateTipoPagamento
+                )
+            }
+
             // Cartão de crédito (apenas quando pagamento em cartão de crédito)
-            if (form.tipoPagamento == TipoPagamento.CARTAO_CREDITO && cartoes.isNotEmpty()) {
+            if (!isTransferencia && form.tipoPagamento == TipoPagamento.CARTAO_CREDITO && cartoes.isNotEmpty()) {
                 CartaoDropdown(
                     cartoes = cartoes,
                     selectedId = form.cartaoId,
@@ -149,22 +161,37 @@ fun LancamentoScreen(
                 onDateSelected = viewModel::updateData
             )
 
-            // Categoria
-            CategoriaDropdown(
-                categorias = categorias,
-                selectedId = form.categoriaId,
-                onSelect = { viewModel.updateCategoria(it) }
-            )
+            // Categoria (oculto em transferência)
+            if (!isTransferencia) {
+                CategoriaDropdown(
+                    categorias = categorias,
+                    selectedId = form.categoriaId,
+                    onSelect = { viewModel.updateCategoria(it) }
+                )
+            }
 
-            // Conta
+            // Conta origem
             ContaDropdown(
                 contas = contas,
                 selectedId = form.contaId,
-                onSelect = { viewModel.updateConta(it) }
+                onSelect = { viewModel.updateConta(it) },
+                label = if (isTransferencia) "Conta de origem" else "Conta",
+                allowNone = !isTransferencia
             )
 
-            // Parcelas (apenas crédito)
-            if (form.tipo == TipoLancamento.CREDITO) {
+            // Conta destino (apenas transferência)
+            if (isTransferencia) {
+                ContaDropdown(
+                    contas = contas.filter { it.id != form.contaId },
+                    selectedId = form.contaDestinoId,
+                    onSelect = { viewModel.updateContaDestino(it) },
+                    label = "Conta de destino",
+                    allowNone = false
+                )
+            }
+
+            // Parcelas (apenas crédito, não transferência)
+            if (!isTransferencia && form.tipo == TipoLancamento.CREDITO) {
                 OutlinedTextField(
                     value = form.totalParcelas.toString(),
                     onValueChange = { v -> v.toIntOrNull()?.let { viewModel.updateParcelas(it) } },
@@ -334,27 +361,72 @@ fun CartaoDropdown(
     }
 }
 
+@Composable
+fun NaturezaSelector(
+    tipo: TipoLancamento,
+    selected: NaturezaLancamento,
+    onSelect: (NaturezaLancamento) -> Unit
+) {
+    // Opções filtradas pela direção do lançamento
+    val opcoes = if (tipo == TipoLancamento.RECEITA) {
+        listOf(
+            NaturezaLancamento.NORMAL            to "Normal",
+            NaturezaLancamento.EMPRESTIMO_RECEBIDO to "Empréstimo recebido",
+            NaturezaLancamento.TRANSFERENCIA     to "Transferência"
+        )
+    } else {
+        listOf(
+            NaturezaLancamento.NORMAL            to "Normal",
+            NaturezaLancamento.IMPOSTO           to "Imposto",
+            NaturezaLancamento.EMPRESTIMO_PAGO   to "Parcela empréstimo",
+            NaturezaLancamento.TRANSFERENCIA     to "Transferência"
+        )
+    }
+    // Só mostra o seletor quando há opções além de "Normal"
+    Column {
+        Text(
+            "Classificar como",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            opcoes.forEach { (natureza, label) ->
+                FilterChip(
+                    selected = selected == natureza,
+                    onClick = { onSelect(natureza) },
+                    label = { Text(label) }
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContaDropdown(
     contas: List<Conta>,
     selectedId: Long?,
-    onSelect: (Long?) -> Unit
+    onSelect: (Long?) -> Unit,
+    label: String = "Conta",
+    allowNone: Boolean = true
 ) {
     var expanded by remember { mutableStateOf(false) }
     val selected = contas.find { it.id == selectedId }
 
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = selected?.nome ?: "Conta",
+            value = selected?.nome ?: label,
             onValueChange = {},
-            label = { Text("Conta") },
+            label = { Text(label) },
             modifier = Modifier.fillMaxWidth().menuAnchor(),
             readOnly = true,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) }
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(text = { Text("Nenhuma") }, onClick = { onSelect(null); expanded = false })
+            if (allowNone) {
+                DropdownMenuItem(text = { Text("Nenhuma") }, onClick = { onSelect(null); expanded = false })
+            }
             contas.forEach { conta ->
                 DropdownMenuItem(text = { Text(conta.nome) }, onClick = { onSelect(conta.id); expanded = false })
             }

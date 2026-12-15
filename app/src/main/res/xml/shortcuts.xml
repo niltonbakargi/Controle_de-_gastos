@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <shortcut
+        android:shortcutId="set_wallpaper"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_wallpaper_short"
+        android:shortcutLongLabel="@string/shortcut_wallpaper_long">
+        <intent
+            android:action="com.gastozen.ACTION_SET_WALLPAPER"
+            android:targetPackage="com.gastozen"
+            android:targetClass="com.gastozen.MainActivity" />
+    </shortcut>
+
+</shortcuts>

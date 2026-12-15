@@ -1,7 +1,10 @@
 package com.gastozen
 
+import android.app.WallpaperManager
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
+import com.gastozen.widget.AtividadesWallpaperService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
@@ -85,6 +88,17 @@ class MainActivity : ComponentActivity() {
             action == Intent.ACTION_VIEW -> {
                 val uri = intent.data ?: return
                 if (isArquivoExtrato(uri)) pendingOfxUri = uri
+            }
+            // Atalho de longa pressão → definir como papel de fundo
+            action == "com.gastozen.ACTION_SET_WALLPAPER" -> {
+                startActivity(
+                    Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                        putExtra(
+                            WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                            ComponentName(this@MainActivity, AtividadesWallpaperService::class.java)
+                        )
+                    }
+                )
             }
         }
     }

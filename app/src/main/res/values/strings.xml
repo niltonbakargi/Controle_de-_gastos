@@ -12,4 +12,7 @@
     <string name="a_vencer">A vencer</string>
     <string name="categorias">Categorias</string>
     <string name="widget_label">GastoZen</string>
+    <string name="widget_description">Quadrantes de atividades do GastoZen</string>
+    <string name="shortcut_wallpaper_short">Papel de fundo</string>
+    <string name="shortcut_wallpaper_long">Definir como papel de fundo</string>
 </resources>

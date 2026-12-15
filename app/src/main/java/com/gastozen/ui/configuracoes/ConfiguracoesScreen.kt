@@ -1,7 +1,10 @@
 package com.gastozen.ui.configuracoes
 
+import android.app.WallpaperManager
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import com.gastozen.widget.AtividadesWallpaperService
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -132,6 +135,24 @@ fun ConfiguracoesScreen(
                 supportingContent = { Text("Criar, editar e excluir categorias") },
                 leadingContent = { Icon(Icons.Default.Category, null) },
                 modifier = Modifier.clickable { onCategorias() }
+            )
+
+            HorizontalDivider()
+            SectionHeader("Personalização")
+
+            ListItem(
+                headlineContent = { Text("Plano de fundo — Atividades") },
+                supportingContent = { Text("Exibir quadrantes na tela inicial") },
+                leadingContent = { Icon(Icons.Default.Wallpaper, null) },
+                modifier = Modifier.clickable {
+                    val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                        putExtra(
+                            WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                            ComponentName(context, AtividadesWallpaperService::class.java)
+                        )
+                    }
+                    context.startActivity(intent)
+                }
             )
 
             HorizontalDivider()

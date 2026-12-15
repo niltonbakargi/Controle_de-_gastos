@@ -1,7 +1,7 @@
 package com.gastozen.di
 
 import android.content.Context
-import androidx.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.gastozen.data.db.AppDatabase
 import com.gastozen.data.repository.*
 import com.gastozen.domain.usecase.*
@@ -68,6 +68,10 @@ object AppModule {
     @Provides @Singleton
     fun provideEmprestimoRepository(db: AppDatabase) =
         EmprestimoRepository(db.emprestimoDao())
+
+    @Provides @Singleton
+    fun provideCustoVidaRepository(db: AppDatabase) =
+        CustoVidaRepository(db.itemCustoVidaDao())
 
     // ── Use Cases ─────────────────────────────────────────────────────────────
 

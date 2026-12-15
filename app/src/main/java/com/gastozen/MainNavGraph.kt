@@ -50,6 +50,8 @@ import com.gastozen.ui.lancamento.LancamentoScreen
 import com.gastozen.ui.lancamento.LancamentoViewModel
 import com.gastozen.ui.lancamento.QrCodeScreen
 import com.gastozen.ui.lancamento.QrCodeViewModel
+import com.gastozen.ui.custovida.CustoVidaScreen
+import com.gastozen.ui.custovida.CustoVidaViewModel
 import com.gastozen.ui.produtos.ProdutosCompradosScreen
 import com.gastozen.ui.produtos.ProdutosCompradosViewModel
 
@@ -70,6 +72,7 @@ object Routes {
     const val FATURA                 = "fatura/{cartaoId}"
     const val LANCAMENTO_DETALHE     = "lancamento/detalhe/{lancamentoId}"
     const val CATEGORIZAR_PENDENTES  = "categorizar_pendentes"
+    const val CUSTO_VIDA             = "custo_vida"
 
     // ── Atividades — grafo aninhado ───────────────────────────────────────────
     /** Rota do nested-graph; é o destino que o bottom nav aponta. */
@@ -325,6 +328,12 @@ fun MainNavGraph(
                 onBack = { navController.popBackStack() },
                 onVerLancamento = { id -> navController.navigate(Routes.lancamentoDetalhe(id)) }
             )
+        }
+
+        // ── Custo de vida ─────────────────────────────────────────────────────
+        composable(Routes.CUSTO_VIDA) {
+            val vm: CustoVidaViewModel = hiltViewModel()
+            CustoVidaScreen(viewModel = vm)
         }
 
         // ── Atividades — grafo aninhado ───────────────────────────────────────

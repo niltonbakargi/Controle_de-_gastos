@@ -148,3 +148,10 @@ class AvaliacaoDiaRepository(private val dao: com.gastozen.data.db.AvaliacaoDiaD
     suspend fun salvar(a: com.gastozen.data.model.AvaliacaoDia) = dao.salvar(a)
     suspend fun deletar(a: com.gastozen.data.model.AvaliacaoDia) = dao.deletar(a)
 }
+
+class CustoVidaRepository(private val dao: com.gastozen.data.db.ItemCustoVidaDao) {
+    fun observarTodos() = dao.observarTodos()
+    suspend fun inserir(item: com.gastozen.data.model.ItemCustoVida) = dao.inserir(item)
+    suspend fun atualizar(item: com.gastozen.data.model.ItemCustoVida) = dao.atualizar(item)
+    suspend fun deletar(item: com.gastozen.data.model.ItemCustoVida) = dao.deletar(item)
+}

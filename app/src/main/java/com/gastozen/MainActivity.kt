@@ -138,6 +138,7 @@ fun GastoZenApp(
         Triple(Routes.HISTORICO,       Icons.Default.History,      "Histórico"),
         Triple(Routes.CARTOES,         Icons.Default.CreditCard,   "Cartões"),
         Triple(Routes.DESPESAS_FIXAS,  Icons.Default.Receipt,      "Fixas"),
+        Triple(Routes.CUSTO_VIDA,      Icons.Default.Savings,      "Custo"),
         Triple(Routes.ATIVIDADES_GRAPH, Icons.Default.CheckCircle, "Tarefas")
     )
 

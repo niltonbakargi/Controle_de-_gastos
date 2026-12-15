@@ -358,3 +358,48 @@ data class ProdutoCompradoComDetalhes(
     val categoriaCorHex: String?,
     val categoriaIcone: String?
 )
+
+// ── Custo de Vida ──────────────────────────────────────────────────────────────
+
+enum class FrequenciaCusto {
+    MENSAL,
+    QUINZENAL,
+    SEMANAL;
+
+    val multiplicadorMensal: Double get() = when (this) {
+        MENSAL    -> 1.0
+        QUINZENAL -> 2.0
+        SEMANAL   -> 4.33
+    }
+
+    val label: String get() = when (this) {
+        MENSAL    -> "Mensal"
+        QUINZENAL -> "Quinzenal"
+        SEMANAL   -> "Semanal"
+    }
+}
+
+@Entity(tableName = "itens_custo_vida")
+data class ItemCustoVida(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nome: String,
+    val valorEstimado: Double,
+    val frequencia: FrequenciaCusto = FrequenciaCusto.MENSAL,
+    val essencial: Boolean = true,
+    val ordem: Int = 0
+) {
+    val valorMensal: Double get() = valorEstimado * frequencia.multiplicadorMensal
+}
+
+data class ResumoCustoVida(
+    val totalEssencial: Double = 0.0,
+    val totalConforto: Double = 0.0,
+    val totalMensal: Double = 0.0,
+    val rendaMinima: Double = 0.0,
+    val percentPoupanca: Float = 20f,
+    val gastoRealMes: Double = 0.0,
+    val rendaAtual: Double = 0.0
+) {
+    val sobra: Double get() = rendaAtual - rendaMinima
+    val cobertura: Int get() = if (rendaMinima > 0) ((rendaAtual / rendaMinima) * 100).toInt() else 0
+}

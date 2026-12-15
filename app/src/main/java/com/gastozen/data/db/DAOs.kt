@@ -457,3 +457,19 @@ interface RegraCategoriaDao {
     @Query("DELETE FROM regras_categoria WHERE categoriaId = :categoriaId")
     suspend fun deleteByCategoriaId(categoriaId: Long)
 }
+
+// ── ItemCustoVidaDao ───────────────────────────────────────────────────────────
+@Dao
+interface ItemCustoVidaDao {
+    @Query("SELECT * FROM itens_custo_vida ORDER BY essencial DESC, ordem ASC, id ASC")
+    fun observarTodos(): Flow<List<ItemCustoVida>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun inserir(item: ItemCustoVida): Long
+
+    @Update
+    suspend fun atualizar(item: ItemCustoVida)
+
+    @Delete
+    suspend fun deletar(item: ItemCustoVida)
+}

@@ -1,6 +1,7 @@
 package com.gastozen.data.db
 
 import androidx.room.TypeConverter
+import com.gastozen.data.model.FrequenciaCusto
 import com.gastozen.data.model.NaturezaLancamento
 import com.gastozen.data.model.QuadranteAtividade
 import com.gastozen.data.model.StatusCategorizacao
@@ -26,4 +27,7 @@ class Converters {
 
     @TypeConverter fun fromQuadranteAtividade(value: QuadranteAtividade): String = value.name
     @TypeConverter fun toQuadranteAtividade(value: String): QuadranteAtividade = QuadranteAtividade.valueOf(value)
+
+    @TypeConverter fun fromFrequenciaCusto(value: FrequenciaCusto): String = value.name
+    @TypeConverter fun toFrequenciaCusto(value: String): FrequenciaCusto = FrequenciaCusto.valueOf(value)
 }
